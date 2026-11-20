@@ -1,5 +1,8 @@
 ## 21.11.2026
 
+- Reworked the Graphite layout into a landscape window with an expanding desktop rail that reflows content, muted module accents, and low-profile switch feedback.
+- Made dropdowns expand in their own rows by default, with a floating popover opt-out.
+
 - Made the Graphite Silver icon rail the primary navigation. The top bar now shows only the active module's sections, remembers each module's last section, and disappears for single-page modules.
 - Kept the legacy sidebar and horizontal root-tab layouts available for existing callers.
 

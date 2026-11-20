@@ -1,12 +1,16 @@
 # BeverlyLIB · Fluffy Hub UI
 
-The default Fluffy Hub appearance is **Graphite Silver**: charcoal surfaces, muted silver controls, a centered search field (`Left Ctrl+K` while the window is open), and a slim icon rail for main navigation. The rail uses each module's icon, or its initial when no icon is available. Explicit `AddCheckbox` controls are unchanged; `AddToggle` now uses a switch. On wide rows, labeled dropdowns sit on the right; narrow rows fall back to stacked fields.
+The default Fluffy Hub appearance is **Graphite Silver**, with a landscape window (900×460 before viewport clamping), charcoal surfaces, and centered search (`Left Ctrl+K`). On a wide desktop window, hovering the icon rail reveals module labels and pushes the content aside; the header and footer stay still. Set `ExpandIconRail = false` for a fixed rail.
+
+Dropdown options now expand inside their own row and push later controls down. This keeps searchable, multi-select and virtualized lists on the same data path. Use `Presentation = "Popover"` to restore a floating dropdown. Wide rows align the field on the right; narrow rows put it below the label. Explicit `AddCheckbox` controls are unchanged; user clicks on an `AddToggle` switch show an in-window toast. Use `NotifyOnChange = false` to silence an individual switch.
 
 Existing callers can still use `TabLayout = "Side"`. In top layout, `IconRail = false` restores the horizontal list of main tabs. Tabs with content on one side use the full width; tabs with both sides populated keep two columns. Pass `AdaptiveColumns = false` to preserve two columns even when one side is empty. Saved themes are not overwritten; choose **Graphite Silver** in ThemeManager to switch back to it. **Moss + Lime** and **Legacy Mono** are still available.
 
 ## Contextual navigation
 
 With the icon rail enabled, `Window:AddTab` creates a module on the left. Use `module:AddSubTab` for its sections. The top strip shows only the active module's sections and is hidden when fewer than two sections are visible. Switching modules preserves each module's last visible section for the life of that window instance. If a selected section is hidden or removed, the module falls back to its first visible section or its own page.
+
+Graphite keeps the same panel colors across modules. The rail marker, tab underline, switch, slider and inline menu edge pick up the active module's muted accent. Pass `AccentColor = Color3.fromRGB(...)` on a root tab to override it, or `ModuleAccents = false` on the window to keep the theme's accent everywhere.
 
 ```luau
 local Home = Window:AddTab("Home", "house")

@@ -387,10 +387,12 @@ local Templates = {
         ScriptHeartbeatTimeout = 6,
         IconRail = true,
         AdaptiveColumns = true,
+        ExpandIconRail = true,
+        ModuleAccents = true,
         Version = nil, --// shown under the title, e.g. "0.0.0.2" -> "Version: 0.0.0.2"
 
         Position = UDim2.fromOffset(6, 6),
-        Size = UDim2.fromOffset(580, 640),
+        Size = UDim2.fromOffset(900, 460),
         IconSize = UDim2.fromOffset(18, 18),
 
         AutoShow = true,
@@ -443,7 +445,7 @@ local Templates = {
             ToggleWindow = true,
             TabSwitch = false,
             Groupbox = false,
-            Dropdown = false,
+            Dropdown = true,
             KeyPicker = false,
             ScriptPulse = true,
         },
@@ -687,7 +689,13 @@ local function WithWeight(Weight: Enum.FontWeight): Font
 end
 
 --// Tones themes don't have to define; computed from the core colors so any palette works
+local ActiveModuleAccent
+local function GetModuleAccent()
+    return ActiveModuleAccent or Library.Scheme.AccentColor
+end
+
 local SchemeDerived = {
+    ModuleAccentColor = GetModuleAccent,
     SurfaceColor = function()
         return Library.Scheme.BackgroundColor:Lerp(Library.Scheme.MainColor, 0.3)
     end,
@@ -3907,13 +3915,17 @@ function Library:AddContextMenu(
     ActiveCallback: (Active: boolean) -> ()?,
     IgnoreCornerRadius: boolean?,
     SpecificCornersOnly: ("top" | "bottom" | "no_left" | "no_top_left")?, -- stupid way of doing this
-    AnimationType: ("Dropdown" | "KeyPicker" | "none")?
+    AnimationType: ("Dropdown" | "KeyPicker" | "none")?,
+    InlineParent: GuiObject?
 )
     local Menu
     local HolderGui = Holder:FindFirstAncestorOfClass("ScreenGui")
     local ParentGui = Overlay
     if HolderGui and HolderGui ~= ScreenGui and Library.ActiveLoading and HolderGui == Library.ActiveLoading.ScreenGui then
         ParentGui = HolderGui
+    end
+    if InlineParent then
+        ParentGui = InlineParent
     end
 
     if List then
@@ -3940,12 +3952,9 @@ function Library:AddContextMenu(
             Parent = ParentGui,
         })
     end
-    table.insert(
-        Library.Scales,
-        New("UIScale", {
-            Parent = Menu,
-        })
-    )
+    if not InlineParent then
+        table.insert(Library.Scales, New("UIScale", { Parent = Menu }))
+    end
 
     New("UIStroke", {
         Color = "OutlineColor",
@@ -4051,21 +4060,16 @@ function Library:AddContextMenu(
         Table.ParentMenu = NestedParent
         CurrentMenu = Table
         Table.Active = true
-        Menu.ZIndex = NestedParent and NestedParent.Menu.ZIndex + 1 or 1
-
-        local TargetParent = if ParentGui == Overlay then Overlay else ParentGui
-        Menu.Parent = nil
-        Menu.Parent = TargetParent
-
-        if typeof(Offset) == "function" then
-            Menu.Position = UDim2.fromOffset(
-                math.floor(Holder.AbsolutePosition.X + Offset()[1]),
-                math.floor(Holder.AbsolutePosition.Y + Offset()[2])
-            )
+        if InlineParent then
+            Menu.ZIndex = Holder.ZIndex + 1
         else
+            Menu.ZIndex = NestedParent and NestedParent.Menu.ZIndex + 1 or 1
+            Menu.Parent = nil
+            Menu.Parent = ParentGui
+            local XY = if typeof(Offset) == "function" then Offset() else Offset
             Menu.Position = UDim2.fromOffset(
-                math.floor(Holder.AbsolutePosition.X + Offset[1]),
-                math.floor(Holder.AbsolutePosition.Y + Offset[2])
+                math.floor(Holder.AbsolutePosition.X + XY[1]),
+                math.floor(Holder.AbsolutePosition.Y + XY[2])
             )
         end
 
@@ -4117,6 +4121,9 @@ function Library:AddContextMenu(
             Menu.Visible = true
         end
 
+        if InlineParent then
+            return
+        end
         Table.Signal = Holder:GetPropertyChangedSignal("AbsolutePosition"):Connect(function()
             if typeof(Offset) == "function" then
                 Menu.Position = UDim2.fromOffset(
@@ -7826,17 +7833,22 @@ do
 
         local Button = New("TextButton", {
             Active = not Toggle.Disabled,
-            BackgroundTransparency = 1,
-            Size = UDim2.new(1, 0, 0, if RenderAsSwitch then 24 else 18),
+            BackgroundColor3 = "MainColor",
+            BackgroundTransparency = if RenderAsSwitch then 0.23 else 1,
+            Size = UDim2.new(1, 0, 0, if RenderAsSwitch then 34 else 18),
             Text = "",
             Visible = Toggle.Visible,
             Parent = Container,
         })
+        if RenderAsSwitch then
+            New("UICorner", { CornerRadius = UDim.new(0, 7), Parent = Button })
+            New("UIStroke", { Color = "OutlineColor", Transparency = 0.56, Parent = Button })
+        end
 
         local Label = New("TextLabel", {
             BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(if RenderAsSwitch then 0 else 22, 0),
-            Size = UDim2.new(1, if RenderAsSwitch then -40 else -22, 1, 0),
+            Position = UDim2.fromOffset(if RenderAsSwitch then 8 else 22, 0),
+            Size = UDim2.new(1, if RenderAsSwitch then -54 else -22, 1, 0),
             Text = Toggle.Text,
             TextSize = 13,
             TextTransparency = 0.45,
@@ -7855,7 +7867,7 @@ do
         local Checkbox = New("Frame", {
             AnchorPoint = Vector2.new(if RenderAsSwitch then 1 else 0, 0.5),
             BackgroundColor3 = "ToggleOffColor",
-            Position = UDim2.fromScale(if RenderAsSwitch then 1 else 0, 0.5),
+            Position = if RenderAsSwitch then UDim2.new(1, -8, 0.5, 0) else UDim2.fromScale(0, 0.5),
             Size = if RenderAsSwitch then UDim2.fromOffset(32, 17) else UDim2.fromOffset(14, 14),
             Parent = Button,
         })
@@ -7914,8 +7926,9 @@ do
                 return
             end
 
-            local Fill = Toggle.Value and "AccentColor" or "ToggleOffColor"
-            local Edge = Toggle.Value and "AccentColor" or "OutlineColor"
+            local ActiveColor = if RenderAsSwitch then "ModuleAccentColor" else "AccentColor"
+            local Fill = Toggle.Value and ActiveColor or "ToggleOffColor"
+            local Edge = Toggle.Value and ActiveColor or "OutlineColor"
             Library.Registry[Checkbox].BackgroundColor3 = Fill
             Library.Registry[CheckboxStroke].Color = Edge
             if Knob then
@@ -8023,6 +8036,9 @@ do
             end
 
             Toggle:SetValue(not Toggle.Value)
+            if RenderAsSwitch and Info.NotifyOnChange ~= false and not Toggle.Destroyed and not Library.Unloaded and Library.ShowControlToast then
+                Library.ShowControlToast(string.format("%s: %s", Toggle.Text, if Toggle.Value then "On" else "Off"))
+            end
         end))
 
         if typeof(Toggle.Tooltip) == "string" or typeof(Toggle.DisabledTooltip) == "string" then
@@ -8578,7 +8594,7 @@ do
 
         --// Fill is a glossy pill: a soft top-to-bottom sheen over the accent
         local Fill = New("Frame", {
-            BackgroundColor3 = "AccentColor",
+            BackgroundColor3 = "ModuleAccentColor",
             Size = UDim2.fromScale(0.5, 1),
             ZIndex = Bar.ZIndex + 1,
             Parent = Track,
@@ -8588,22 +8604,21 @@ do
             Parent = Fill,
         })
         New("UIGradient", {
-            --// Gradients multiply the fill colour, so the bottom stop is DarkAccent / Accent per channel
-            Color = function()
-                local Accent = Library.Scheme.AccentColor
-                local Dark = GetSchemeValue("DarkAccentColor")
-                local function Ratio(A: number, B: number): number
-                    return if A > 0 then math.clamp(B / A, 0, 1) else 1
-                end
-
-                return ColorSequence.new(
-                    Color3.new(1, 1, 1),
-                    Color3.new(Ratio(Accent.R, Dark.R), Ratio(Accent.G, Dark.G), Ratio(Accent.B, Dark.B))
-                )
-            end,
+            Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(209, 209, 218)),
             Rotation = 90,
             Parent = Fill,
         })
+        if not Info.Compact then
+            local Thumb = New("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = "FontColor",
+                BorderSizePixel = 0,
+                Position = UDim2.fromScale(1, 0.5),
+                Size = UDim2.fromOffset(11, 11),
+                Parent = Fill,
+            })
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Thumb })
+        end
 
         local FillTween
 
@@ -8626,8 +8641,8 @@ do
             end
 
             TrackStroke.Transparency = Slider.Disabled and 0.6 or 0
-            Fill.BackgroundColor3 = Slider.Disabled and Library.Scheme.OutlineColor or Library.Scheme.AccentColor
-            Library.Registry[Fill].BackgroundColor3 = Slider.Disabled and "OutlineColor" or "AccentColor"
+            Fill.BackgroundColor3 = Slider.Disabled and Library.Scheme.OutlineColor or GetModuleAccent()
+            Library.Registry[Fill].BackgroundColor3 = Slider.Disabled and "OutlineColor" or "ModuleAccentColor"
         end
 
         function Slider:Display()
@@ -8968,6 +8983,7 @@ do
 
         local Groupbox = self
         local Container = Groupbox.Container
+        local ExpandInRow = Info.Presentation ~= "Popover"
 
         if Info.SpecialType == "Player" then
             Info.Values = GetPlayers(Info.ExcludeLocalPlayer)
@@ -9016,11 +9032,22 @@ do
         }
 
         local Holder = New("Frame", {
-            BackgroundTransparency = 1,
+            BackgroundColor3 = "MainColor",
+            BackgroundTransparency = if ExpandInRow then 0.22 else 1,
             Size = UDim2.new(1, 0, 0, Dropdown.Text and 41 or 23),
             Visible = Dropdown.Visible,
             Parent = Container,
         })
+        local Row = if ExpandInRow then New("Frame", {
+            BackgroundTransparency = 1,
+            Position = UDim2.fromOffset(8, 4),
+            Size = UDim2.new(1, -16, 0, 27),
+            Parent = Holder,
+        }) else Holder
+        if ExpandInRow then
+            New("UICorner", { CornerRadius = UDim.new(0, 7), Parent = Holder })
+            New("UIStroke", { Color = "OutlineColor", Transparency = 0.55, Parent = Holder })
+        end
 
         local Label = New("TextLabel", {
             BackgroundTransparency = 1,
@@ -9031,7 +9058,7 @@ do
             TextXAlignment = Enum.TextXAlignment.Left,
             Visible = not not Info.Text,
             ZIndex = 3,
-            Parent = Holder,
+            Parent = Row,
         })
 
         local DisplayContainer = New("TextButton", {
@@ -9042,22 +9069,32 @@ do
             Text = "",
             TextTransparency = 1,
             ZIndex = 2,
-            Parent = Holder,
+            Parent = Row,
         })
 
+        local MenuTable
         local function FitDropdown()
-            local Width = Holder.AbsoluteSize.X / Library.DPIScale
+            local Width = Holder.AbsoluteSize.X / Library.DPIScale - (if ExpandInRow then 16 else 0)
             local HasLabel = Dropdown.Text ~= nil and Dropdown.Text ~= ""
-            local Inline = HasLabel and Width >= 240
+            local SideBySide = HasLabel and Width >= 240
             local FieldWidth = math.min(158, math.floor(Width * 0.49))
-            Holder.Size = UDim2.new(1, 0, 0, if Inline then 27 elseif HasLabel then 41 else 23)
-            Label.AnchorPoint = if Inline then Vector2.new(0, 0.5) else Vector2.zero
-            Label.Position = UDim2.new(0, 0, if Inline then 0.5 else 0, 0)
-            Label.Size = UDim2.new(1, if Inline then -FieldWidth - 8 else 0, 0, 14)
+            local Height = if SideBySide then 28 elseif HasLabel then 41 else 23
+            local Menu = ExpandInRow and MenuTable and MenuTable.Menu
+            local ExpandedHeight = if Menu and Menu.Visible then Menu.Size.Y.Offset + 5 else 0
+            Holder.Size = UDim2.new(1, 0, 0, Height + (if ExpandInRow then 8 + ExpandedHeight else 0))
+            if ExpandInRow then
+                Row.Size = UDim2.new(1, -16, 0, Height)
+                if Menu then
+                    Menu.Position = UDim2.fromOffset(8, Height + 8)
+                end
+            end
+            Label.AnchorPoint = if SideBySide then Vector2.new(0, 0.5) else Vector2.zero
+            Label.Position = UDim2.new(0, 0, if SideBySide then 0.5 else 0, 0)
+            Label.Size = UDim2.new(1, if SideBySide then -FieldWidth - 8 else 0, 0, 14)
             Label.TextTruncate = Enum.TextTruncate.AtEnd
-            DisplayContainer.AnchorPoint = if Inline then Vector2.new(1, 0.5) else Vector2.new(0, 1)
-            DisplayContainer.Position = if Inline then UDim2.fromScale(1, 0.5) else UDim2.fromScale(0, 1)
-            DisplayContainer.Size = if Inline then UDim2.fromOffset(FieldWidth, 23) else UDim2.new(1, 0, 0, 23)
+            DisplayContainer.AnchorPoint = if SideBySide then Vector2.new(1, 0.5) else Vector2.new(0, 1)
+            DisplayContainer.Position = if SideBySide then UDim2.fromScale(1, 0.5) else UDim2.fromScale(0, 1)
+            DisplayContainer.Size = if SideBySide then UDim2.fromOffset(FieldWidth, 23) else UDim2.new(1, 0, 0, 23)
         end
         table.insert(Dropdown.Connections, Holder:GetPropertyChangedSignal("AbsoluteSize"):Connect(FitDropdown))
         FitDropdown()
@@ -9069,7 +9106,8 @@ do
         })
 
         local DisplayStroke = New("UIStroke", {
-            Color = "OutlineColor",
+            Color = if ExpandInRow then "ModuleAccentColor" else "OutlineColor",
+            Transparency = if ExpandInRow then 0.64 else 0,
             Parent = DisplayContainer,
         })
 
@@ -9122,7 +9160,8 @@ do
                 return
             end
             TweenService:Create(DisplayStroke, Library.HoverTweenInfo, {
-                Color = Hovered and Library:GetLighterColor(Library.Scheme.OutlineColor) or Library.Scheme.OutlineColor,
+                Color = if ExpandInRow then GetModuleAccent() elseif Hovered then Library:GetLighterColor(Library.Scheme.OutlineColor) else Library.Scheme.OutlineColor,
+                Transparency = if ExpandInRow then (if Hovered then 0.23 else 0.64) else 0,
             }):Play()
             TweenService:Create(ArrowImage, Library.HoverTweenInfo, {
                 ImageTransparency = Hovered and 0.2 or 0.5,
@@ -9153,16 +9192,16 @@ do
             })
 
             table.insert(Dropdown.Connections, SearchBox.Focused:Connect(function()
-                Library.Registry[DisplayStroke].Color = "AccentColor"
+                Library.Registry[DisplayStroke].Color = if ExpandInRow then "ModuleAccentColor" else "AccentColor"
                 TweenService:Create(DisplayStroke, Library.TweenInfo, {
-                    Color = Library.Scheme.AccentColor,
+                    Color = if ExpandInRow then GetModuleAccent() else Library.Scheme.AccentColor,
                 }):Play()
             end))
 
             table.insert(Dropdown.Connections, SearchBox.FocusLost:Connect(function()
-                Library.Registry[DisplayStroke].Color = "OutlineColor"
+                Library.Registry[DisplayStroke].Color = if ExpandInRow then "ModuleAccentColor" else "OutlineColor"
                 TweenService:Create(DisplayStroke, Library.TweenInfo, {
-                    Color = Library.Scheme.OutlineColor,
+                    Color = if ExpandInRow then GetModuleAccent() else Library.Scheme.OutlineColor,
                 }):Play()
             end))
         end
@@ -9198,11 +9237,10 @@ do
             return ValueImage
         end
 
-        local MenuTable
         MenuTable = Library:AddContextMenu(
             DisplayContainer,
             function()
-                return UDim2.fromOffset((DisplayContainer.AbsoluteSize.X / Library.DPIScale), 0)
+                return if ExpandInRow then UDim2.new(1, -16, 0, 0) else UDim2.fromOffset(DisplayContainer.AbsoluteSize.X / Library.DPIScale, 0)
             end,
             function()
                 return { 0.5, DisplayContainer.AbsoluteSize.Y + 4 }
@@ -9217,7 +9255,8 @@ do
                     Rotation = Active and 0 or 180,
                 }):Play()
                 TweenService:Create(DisplayStroke, Library.HoverTweenInfo, {
-                    Color = Active and Library:GetLighterColor(Library.Scheme.OutlineColor) or Library.Scheme.OutlineColor,
+                    Color = if ExpandInRow then GetModuleAccent() elseif Active then Library:GetLighterColor(Library.Scheme.OutlineColor) else Library.Scheme.OutlineColor,
+                    Transparency = if ExpandInRow then (if Active then 0.22 else 0.64) else 0,
                 }):Play()
 
                 if SearchBox then
@@ -9252,8 +9291,15 @@ do
             end,
             false,
             "bottom",
-            "Dropdown"
+            "Dropdown",
+            if ExpandInRow then Holder else nil
         )
+        if ExpandInRow then
+            for _, Property in { "Size", "Visible" } do
+                table.insert(Dropdown.Connections, MenuTable.Menu:GetPropertyChangedSignal(Property):Connect(FitDropdown))
+            end
+            FitDropdown()
+        end
         Dropdown.Menu = MenuTable
 
         local ItemHeight = 22
@@ -9270,7 +9316,7 @@ do
             MenuTable.Menu.CanvasSize = UDim2.fromOffset(0, ItemCount * ItemHeight + HeaderHeight)
 
             MenuTable:SetSize(function()
-                return UDim2.fromOffset((DisplayContainer.AbsoluteSize.X / Library.DPIScale), Y)
+                return if ExpandInRow then UDim2.new(1, -16, 0, Y) else UDim2.fromOffset(DisplayContainer.AbsoluteSize.X / Library.DPIScale, Y)
             end)
         end
 
@@ -9702,6 +9748,9 @@ do
 
                 Row:UpdateButton()
                 Dropdown:Display()
+                if ExpandInRow and not Info.Multi then
+                    MenuTable:Close()
+                end
 
                 Library:UpdateDependencyBoxes()
                 Dropdown:RunChanged()
@@ -10070,6 +10119,9 @@ do
         function Dropdown:SetVisible(Visible: boolean)
             Dropdown.Visible = Visible
 
+            if not Visible and MenuTable.Active then
+                MenuTable:Close()
+            end
             Holder.Visible = Dropdown.Visible
             Groupbox:Resize()
         end
@@ -12154,6 +12206,13 @@ local function CreateScriptStatusTracker(Timeout, Clock, Schedule, Cancel, Rende
     }
 end
 
+local function GetIconRailExtent(WindowWidth, CompactWidth, Expanded)
+    if not Expanded or CompactWidth == 0 or WindowWidth < 560 then
+        return CompactWidth
+    end
+    return math.max(CompactWidth, math.min(180, math.floor(WindowWidth * 0.22), math.floor(WindowWidth - 350)))
+end
+
 local function FitGraphiteHeader(Width, ActionWidth, Padding, ShowSearch)
     local Gap = 8
     local TitleStart = Padding + 2
@@ -12337,6 +12396,7 @@ end
 
 function Library:CreateWindow(WindowInfo)
     WindowInfo = Library:Validate(WindowInfo, Templates.Window)
+    ActiveModuleAccent = nil
     local ViewportSize: Vector2 = workspace.CurrentCamera.ViewportSize
     if RunService:IsStudio() and ViewportSize.X <= 5 and ViewportSize.Y <= 5 then
         repeat
@@ -12376,7 +12436,7 @@ function Library:CreateWindow(WindowInfo)
     local SidebarWidth = WindowPadding * 2 + SearchWidth
     local HeaderRightX = SidebarWidth + 12
     local ContentTop = HeaderHeight + 8
-    local RailWidth = if WindowInfo.IconRail == false then 0 elseif Library.IsMobile then 42 else 44
+    local RailWidth = if WindowInfo.IconRail == false then 0 elseif Library.IsMobile then 42 else 52
 
     --// Grip sits in the footer's corner, inset further as the window corner rounds
     local function GetResizeGripPosition(Radius: number): UDim2
@@ -12461,6 +12521,13 @@ function Library:CreateWindow(WindowInfo)
     local StatusStrip, RenderStatus, RenderIslandStatus
     local IconRail, HeaderDivider
     local RailEntries = {}
+    local ModuleAccentPool = {
+        false, Color3.fromRGB(110, 204, 174), Color3.fromRGB(183, 160, 238),
+        Color3.fromRGB(115, 184, 231), Color3.fromRGB(119, 207, 215),
+    }
+    local NextModuleAccent = 0
+    local FitRailContent
+    local RailOpen, RailTween, RailHoverToken = false, nil, 0
 
     do
         local KeybindFrame, KeybindContainer, _, KeybindDivider, KeybindLabelPadding = Library:AddDraggableMenu("Keybinds")
@@ -13862,6 +13929,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundColor3 = "MainColor",
             BackgroundTransparency = 0.5,
             BorderSizePixel = 0,
+            ClipsDescendants = true,
             CanvasSize = UDim2.fromOffset(0, 0),
             Position = UDim2.fromOffset(1, HeaderRowHeight + 1),
             ScrollBarThickness = 0,
@@ -13923,6 +13991,67 @@ function Library:CreateWindow(WindowInfo)
             Size = UDim2.new(1, -WindowPadding * 2, 1, -ContentTop - BottomInset),
             Parent = MainFrame,
         })
+        FitRailContent = function()
+            if not IconRail.Visible then
+                return
+            end
+            local Extent = math.max(0, IconRail.Size.X.Offset + 1)
+            local Left = WindowPadding + Extent
+            local Top = HeaderRowHeight + 8
+            IconRailDivider.Position = UDim2.fromOffset(Extent, HeaderRowHeight + 1)
+            Container.Position = UDim2.fromOffset(Left, Top)
+            Container.Size = UDim2.new(1, -Left - WindowPadding, 1, -Top - BottomInset)
+            for _, Entry in RailEntries do
+                Entry.Label.Visible = Extent >= 106
+            end
+        end
+        local function SetRailOpen(Open, Instant)
+            RailOpen = Open and not Library.IsMobile and WindowInfo.ExpandIconRail ~= false and IconRail.Visible
+            local Extent = GetIconRailExtent(MainFrame.AbsoluteSize.X / Library.DPIScale, RailWidth, RailOpen)
+            local Target = UDim2.new(0, math.max(0, Extent - 1), 1, -HeaderRowHeight - BottomInset - 1)
+            if RailTween then
+                StopTween(RailTween, true)
+                RailTween = nil
+            end
+            if Instant or IconRail.Size == Target then
+                IconRail.Size = Target
+                FitRailContent()
+                return
+            end
+            RailTween = TweenService:Create(IconRail, TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { Size = Target })
+            RailTween:Play()
+        end
+        Library:GiveSignal(IconRail:GetPropertyChangedSignal("Size"):Connect(FitRailContent))
+        Library:GiveSignal(IconRail:GetPropertyChangedSignal("Visible"):Connect(function()
+            if not IconRail.Visible then
+                RailHoverToken += 1
+                SetRailOpen(false, true)
+            end
+        end))
+        Library:GiveSignal(MainFrame:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
+            if IconRail.Visible then
+                SetRailOpen(RailOpen, true)
+            end
+        end))
+        Library:GiveSignal(IconRail.MouseEnter:Connect(function()
+            RailHoverToken += 1
+            SetRailOpen(true, false)
+        end))
+        Library:GiveSignal(IconRail.MouseLeave:Connect(function()
+            RailHoverToken += 1
+            local Token = RailHoverToken
+            task.delay(0.12, function()
+                if Token == RailHoverToken and not Library.Unloaded then
+                    SetRailOpen(false, false)
+                end
+            end)
+        end))
+        Library:OnUnload(function()
+            if RailTween then
+                StopTween(RailTween, true)
+                RailTween = nil
+            end
+        end)
         HeaderDivider = New("Frame", {
             BackgroundColor3 = "OutlineColor",
             BorderSizePixel = 0,
@@ -13935,6 +14064,45 @@ function Library:CreateWindow(WindowInfo)
                 return Library.Animations.ScriptPulse ~= false
             end)
         end
+        local ControlToast = New("TextLabel", {
+            AnchorPoint = Vector2.new(1, 1),
+            BackgroundColor3 = "MainColor",
+            BorderSizePixel = 0,
+            FontFace = "FontMedium",
+            Position = UDim2.new(1, -12, 1, -BottomInset - 7),
+            Size = UDim2.new(0.48, 0, 0, 30),
+            Text = "",
+            TextSize = 12,
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            Visible = false,
+            ZIndex = 8,
+            Parent = MainFrame,
+        })
+        New("UISizeConstraint", { MaxSize = Vector2.new(240, 30), Parent = ControlToast })
+        New("UIPadding", { PaddingLeft = UDim.new(0, 9), PaddingRight = UDim.new(0, 9), Parent = ControlToast })
+        New("UICorner", { CornerRadius = UDim.new(0, 7), Parent = ControlToast })
+        New("UIStroke", { Color = "ModuleAccentColor", Transparency = 0.72, Parent = ControlToast })
+        local ControlToastToken = 0
+        local function ShowControlToast(Message)
+            if Library.Unloaded or not MainFrame.Visible then
+                return
+            end
+            ControlToastToken += 1
+            local Token = ControlToastToken
+            ControlToast.Text = Message
+            ControlToast.Visible = true
+            task.delay(1.45, function()
+                if not Library.Unloaded and Token == ControlToastToken then
+                    ControlToast.Visible = false
+                end
+            end)
+        end
+        Library.ShowControlToast = ShowControlToast
+        Library:OnUnload(function()
+            if Library.ShowControlToast == ShowControlToast then
+                Library.ShowControlToast = nil
+            end
+        end)
 
         --// Bottom Bar \\--
         local BottomBar = New("Frame", {
@@ -14410,6 +14578,9 @@ function Library:CreateWindow(WindowInfo)
         local NavigationTop = if IconRail.Visible then HeaderRowHeight + 8 else ContentTop
         Container.Position = UDim2.fromOffset(Left, NavigationTop)
         Container.Size = UDim2.new(1, -Left - WindowPadding, 1, -NavigationTop - BottomInset)
+        if IconRail.Visible then
+            FitRailContent()
+        end
         if StatusStrip then
             local StatusLeft = if SidebarShown then HeaderRightX else 1
             StatusStrip.Position = UDim2.new(0, StatusLeft, 1, -FooterHeight - 2)
@@ -14508,11 +14679,25 @@ function Library:CreateWindow(WindowInfo)
         while Active and Active.ParentTab do
             Active = Active.ParentTab
         end
+        local Accent = if Active and IconRail.Visible and WindowInfo.ModuleAccents ~= false then Active.ModuleAccent else nil
+        if ActiveModuleAccent ~= Accent then
+            ActiveModuleAccent = Accent
+            local Color = GetModuleAccent()
+            for Instance, Properties in Library.Registry do
+                for Property, Index in Properties do
+                    if Index == "ModuleAccentColor" then
+                        Instance[Property] = Color
+                    end
+                end
+            end
+        end
         for Tab, Entry in RailEntries do
             local Selected = Tab == Active
             Entry.Selected = Selected
             Entry.Button.BackgroundTransparency = if Selected then 0 else 1
             Entry.Marker.Visible = Selected
+            Entry.Label.TextColor3 = if Selected then GetModuleAccent() else GetSchemeValue("MutedFontColor")
+            Library.Registry[Entry.Label].TextColor3 = if Selected then "ModuleAccentColor" else "MutedFontColor"
         end
     end
 
@@ -14520,6 +14705,9 @@ function Library:CreateWindow(WindowInfo)
         if RailWidth == 0 or Tab.ParentTab then
             return
         end
+        NextModuleAccent += 1
+        local Accent = ModuleAccentPool[(NextModuleAccent - 1) % #ModuleAccentPool + 1]
+        Tab.ModuleAccent = if typeof(Tab.ModuleAccent) == "Color3" then Tab.ModuleAccent else Accent or nil
         local Button = New("TextButton", {
             Name = "Shortcut",
             AutoButtonColor = false,
@@ -14527,16 +14715,29 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             FontFace = "FontMedium",
             LayoutOrder = SourceButton.LayoutOrder,
-            Size = UDim2.fromOffset(RailWidth - 10, if Library.IsMobile then 40 else 33),
-            Text = if Icon then "" else tostring(Name):match("^%a") or "•",
-            TextSize = 13,
+            Size = UDim2.new(1, -10, 0, if Library.IsMobile then 40 else 38),
+            Text = "",
             Visible = SourceButton.Visible,
             Parent = IconRail,
         })
         New("UICorner", { CornerRadius = UDim.new(0, 7), Parent = Button })
+        local GlyphX = math.floor((RailWidth - 10) / 2)
+        local Label = New("TextLabel", {
+            BackgroundTransparency = 1,
+            FontFace = "FontMedium",
+            Position = UDim2.fromOffset(GlyphX * 2 - 2, 0),
+            Size = UDim2.new(1, -GlyphX * 2 - 5, 1, 0),
+            Text = tostring(Name),
+            TextSize = 12,
+            TextColor3 = "MutedFontColor",
+            TextTruncate = Enum.TextTruncate.AtEnd,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Visible = IconRail.Size.X.Offset + 1 >= 106,
+            Parent = Button,
+        })
         local Marker = New("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
-            BackgroundColor3 = "AccentColor",
+            BackgroundColor3 = "ModuleAccentColor",
             BorderSizePixel = 0,
             Position = UDim2.fromScale(0, 0.5),
             Size = UDim2.fromOffset(2, 15),
@@ -14547,12 +14748,23 @@ function Library:CreateWindow(WindowInfo)
             Library:CreateIcon(Icon, {
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 ImageColor3 = if Icon.Custom then "WhiteColor" else "FontColor",
-                Position = UDim2.fromScale(0.5, 0.5),
+                Position = UDim2.new(0, GlyphX, 0.5, 0),
                 Size = UDim2.fromOffset(15, 15),
                 Parent = Button,
             })
+        else
+            New("TextLabel", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundTransparency = 1,
+                FontFace = "FontMedium",
+                Position = UDim2.new(0, GlyphX, 0.5, 0),
+                Size = UDim2.fromOffset(15, 16),
+                Text = tostring(Name):match("^%a") or "•",
+                TextSize = 13,
+                Parent = Button,
+            })
         end
-        local Entry = { Button = Button, Marker = Marker, Selected = false }
+        local Entry = { Button = Button, Marker = Marker, Label = Label, Selected = false }
         RailEntries[Tab] = Entry
         Button.Activated:Connect(function()
             if SourceButton.Visible then
@@ -14660,7 +14872,7 @@ function Library:CreateWindow(WindowInfo)
         -- A separate child keeps the underline out of the tab's horizontal layout.
         local Underline = New("Frame", {
             AnchorPoint = Vector2.new(0, 1),
-            BackgroundColor3 = "AccentColor",
+            BackgroundColor3 = "ModuleAccentColor",
             BorderSizePixel = 0,
             Position = UDim2.new(0, 0, 1, 0),
             Size = UDim2.new(1, 0, 0, 2),
@@ -14906,6 +15118,7 @@ function Library:CreateWindow(WindowInfo)
         local Tooltip = nil
         local Order = nil
         local Category = nil
+        local ModuleAccent = nil
 
         if select("#", ...) == 1 and typeof(...) == "table" then
             local Info = select(1, ...)
@@ -14913,6 +15126,7 @@ function Library:CreateWindow(WindowInfo)
             Icon = Info.Icon
             Description = Info.Description
             Tooltip = Info.Tooltip
+            ModuleAccent = Info.AccentColor
             Order = Info.Order
             ParentTab = Info.ParentTab
             Category = if Info.ParentTab then nil else Info.Category
@@ -15032,6 +15246,7 @@ function Library:CreateWindow(WindowInfo)
         local Tab = {
             Name = Name,
             Description = Description,
+            ModuleAccent = ModuleAccent,
 
             Tooltip = Tooltip,
             TooltipTable = nil,
@@ -16236,6 +16451,9 @@ function Library:CreateWindow(WindowInfo)
         end
 
         function Tab:Hide(DeferNavigation)
+            if CurrentMenu and CurrentMenu.Holder:IsDescendantOf(TabContainer) then
+                CloseMenus(nil)
+            end
             Tab:SetSelected(false)
 
             Library:PlayTabAnimation(Tab, false)
@@ -16958,6 +17176,9 @@ function Library:CreateWindow(WindowInfo)
         end
 
         function Tab:Hide(DeferNavigation)
+            if CurrentMenu and CurrentMenu.Holder:IsDescendantOf(TabContainer) then
+                CloseMenus(nil)
+            end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = 1,
             }):Play()
@@ -17227,6 +17448,9 @@ function Library:CreateWindow(WindowInfo)
         end
 
         function Tab:Hide(DeferNavigation)
+            if CurrentMenu and CurrentMenu.Holder:IsDescendantOf(TabContainer) then
+                CloseMenus(nil)
+            end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = 1,
             }):Play()

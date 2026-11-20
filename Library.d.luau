@@ -202,6 +202,7 @@ export type ButtonInfo = {
 export type ToggleInfo = {
     Text: string,
     Default: boolean?,
+    NotifyOnChange: boolean?,
     Callback: ((boolean) -> ())?,
     Changed: ((boolean) -> ())?,
     Tooltip: string?,
@@ -253,6 +254,7 @@ export type SliderInfo = {
 
 export type DropdownInfo = {
     Text: string?,
+    Presentation: ("Inline" | "Popover")?,
     Values: { [any]: any },
     Default: any,
     DisabledValues: { any }?,
@@ -1047,6 +1049,7 @@ export type GroupboxInfo = {
 
 export type TabInfo = {
     Name: string,
+    AccentColor: Color3?,
     Icon: string?,
     Description: string?,
     Tooltip: string?,
@@ -1338,6 +1341,8 @@ export type WindowInfo = {
     ScriptHeartbeatTimeout: number?,
     IconRail: boolean?,
     AdaptiveColumns: boolean?,
+    ExpandIconRail: boolean?,
+    ModuleAccents: boolean?,
     Position: UDim2?,
     Size: UDim2?,
     Icon: string?,
@@ -1632,7 +1637,8 @@ export type Library = {
         ActiveCallback: ((Active: boolean) -> ())?,
         IgnoreCornerRadius: boolean?,
         SpecificCornersOnly: ("top" | "bottom" | "no_left" | "no_top_left")?,
-        AnimationType: ("Dropdown" | "KeyPicker" | "none")?
+        AnimationType: ("Dropdown" | "KeyPicker" | "none")?,
+        InlineParent: GuiObject?
     ) -> ContextMenu,
     AddTooltip: (self: Library, InfoStr: string?, DisabledInfoStr: string?, HoverInstance: GuiObject) -> Tooltip,
     OnUnload: (self: Library, Callback: () -> ()) -> (),
@@ -1657,6 +1663,8 @@ export type Library = {
             ScriptHeartbeatTimeout: number?,
             IconRail: boolean?,
             AdaptiveColumns: boolean?,
+            ExpandIconRail: boolean?,
+            ModuleAccents: boolean?,
             Position: UDim2?,
             Size: UDim2?,
             Icon: string?,
