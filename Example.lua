@@ -1,4 +1,4 @@
--- Alexandria example: a tour of every element, the header, theming and configs.
+-- Fluffy example: a tour of every element, the header, theming and configs.
 -- Point `repo` at your own fork if you host the files somewhere else.
 
 local repo = "https://raw.githubusercontent.com/joustingmatch/Alexandria/main/"
@@ -11,10 +11,10 @@ local Toggles = Library.Toggles
 
 --// Window \\--
 local Window = Library:CreateWindow({
-	Title = "Alexandria",
+	Title = "Fluffy",
 	Version = "0.0.0.2", -- muted line under the title; change later with Window:SetVersion
 	TabLayout = "Top", -- modules on the icon rail, with contextual sections made by AddSubTab
-	Footer = "alexandria · example", -- centred
+	Footer = "fluffy · example", -- centred
 	FooterLeft = "discord.gg/example", -- optional corner texts; change later with
 	FooterRight = "Build: dev", --         Window:SetFooterLeft / SetFooterRight
 
@@ -68,7 +68,7 @@ local Combat = Tabs.Home:AddGroupbox({
 	Description = "Checkboxes, keybinds and color pickers.",
 })
 
--- AddToggle and AddCheckbox both make a checkbox
+-- AddToggle renders a right-aligned switch; AddCheckbox renders a checkbox
 Combat:AddToggle("AutoParry", {
 	Text = "Auto Parry",
 	Default = true,
@@ -399,7 +399,7 @@ local Header = Tabs.Layout:AddGroupbox({
 
 Header:AddInput("TitleText", {
 	Text = "Title",
-	Default = "Alexandria",
+	Default = "Fluffy",
 	ClearTextOnFocus = false,
 	Callback = function(Value)
 		Window:ChangeTitle(Value)
@@ -411,17 +411,17 @@ Header:AddInput("TitleText", {
 --============================================================================--
 
 Tabs.Key:AddKeyBox({
-	Title = "Alexandria",
+	Title = "Fluffy",
 	Subtitle = "Feature tour",
-	Text = "Enter your key to continue. (Hint: Alexandria)",
+	Text = "Enter your key to continue. (Hint: Fluffy)",
 	Placeholder = "your key...",
-	ExpectedKey = "Alexandria", -- or Validate = function(Key) return Ok, Message end
+	ExpectedKey = "Fluffy", -- or Validate = function(Key) return Ok, Message end
 	GetKey = "https://example.com/getkey", -- string copies the link, function runs
 	Premium = function()
 		Library:Notify({ Title = "Premium", Description = "Not for sale.", Time = 3 })
 	end,
 	Footer = "your key is saved on this device after it checks out.",
-	SaveKey = "Alexandria/key.txt",
+	SaveKey = "Fluffy/key.txt",
 	Callback = function(Success, Key)
 		if Success then
 			Library:Notify({ Title = "Key accepted", Description = "Welcome in.", Time = 3 })
@@ -515,8 +515,8 @@ SaveManager:IgnoreThemeSettings() -- configs shouldn't carry theme colors
 SaveManager:SetIgnoreIndexes({ "MenuKeybind" })
 
 -- Themes live in a shared folder, configs per game (and per place if you want)
-ThemeManager:SetFolder("Alexandria")
-SaveManager:SetFolder("Alexandria/example-game")
+ThemeManager:SetFolder("Fluffy")
+SaveManager:SetFolder("Fluffy/example-game")
 
 SaveManager:BuildConfigSection(Tabs.Settings) -- right side
 ThemeManager:ApplyToTab(Tabs.Settings) -- left side, under Menu
@@ -537,5 +537,5 @@ Options.WalkSpeed:OnChanged(function(Value)
 end)
 
 Library:OnUnload(function()
-	print("Alexandria unloaded")
+	print("Fluffy unloaded")
 end)

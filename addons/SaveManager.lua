@@ -60,7 +60,15 @@ local SpecialValueParser = {
         Decode = function(Data: any)
             local DataType = typeof(Data)
             if DataType == "table" then
-                return UDim2.new(Data.X.Scale, Data.X.Offset, Data.Y.Scale, Data.Y.Offset)
+                if typeof(Data.X) ~= "table" or typeof(Data.Y) ~= "table" then
+                    return nil
+                end
+                local XS, XO = tonumber(Data.X.Scale), tonumber(Data.X.Offset)
+                local YS, YO = tonumber(Data.Y.Scale), tonumber(Data.Y.Offset)
+                if not (XS and XO and YS and YO) then
+                    return nil
+                end
+                return UDim2.new(XS, XO, YS, YO)
             elseif DataType == "UDim2" then
                 return Data
             end
@@ -123,12 +131,14 @@ local ElementParser = {}; do
         end,
         function(Element: any?, Data: any)
             if not Element then return end
-            if Element.Value == Data.value then
+            local NumericValue = tonumber(Data.value)
+            if NumericValue == nil then return end
+            if Element.Value == NumericValue then
                 Element:RunChanged()
                 return
             end
 
-            Element:SetValue(Data.value)
+            Element:SetValue(NumericValue)
         end
     )
 
@@ -154,9 +164,11 @@ local ElementParser = {}; do
             return { value = ColorPicker.Value:ToHex(), transparency = ColorPicker.Transparency }
         end,
         function(Element: any?, Data: any)
-            if not Element then return end
-            
-            Element:SetValueRGB(Color3.fromHex(Data.value), Data.transparency)
+            if not Element or typeof(Data.value) ~= "string" then return end
+            local Ok, Color = pcall(Color3.fromHex, Data.value)
+            if not Ok then return end
+
+            Element:SetValueRGB(Color, Data.transparency)
         end
     )
 
@@ -280,8 +292,23 @@ local function IsValidFolderPath(Name: string): boolean
     return typeof(Name) == "string" and (
         Trim(Name) ~= "" and 
         not Name:match("^%s*$") and 
-        not Name:find('[<>:"|%?%*%z]')
+        not Name:find('[<>:"|%?%*%z]') and
+        not Name:find("%.%.")
     )
+end
+
+local function IsValidConfigName(Name: string): boolean
+    if IsStringEmpty(Name) then
+        return false
+    end
+    local Lower = string.lower(Trim(Name))
+    if Lower == "autoload" or Lower:match("^autoload_%d+$") then
+        return false
+    end
+    if Name:find('[/\\<>:"|%?%*%z]') or Name:find("%.%.") then
+        return false
+    end
+    return true
 end
 
 --// Folder helper \\--
@@ -367,7 +394,7 @@ function SaveManager:IgnoreThemeSettings()
         "BackgroundColor", "MainColor", "AccentColor", "OutlineColor", "FontColor", "FontFace", "BackgroundImage",
         "SurfaceColor", "HoverColor", "InlineColor", "DarkAccentColor", "ToggleOffColor", "MutedFontColor",
         "ThemeManager_ThemeList", "ThemeManager_CustomThemeList", "ThemeManager_CustomThemeName", "ThemeManager_ThemeJSON",
-        "ThemeManager_Weather"
+        "ThemeManager_Weather", "ShowToggleButton", "ToggleButtonMode"
     })
 end
 
@@ -389,7 +416,7 @@ function SaveManager:BuildFolderTree(SkipWhenCreated: boolean?)
     end
 
     if SkipWhenCreated == true then
-        if isfolder(Paths[1]) then
+        if isfolder(Paths[#Paths]) then
             return true
         end
     end
@@ -556,11 +583,7 @@ function SaveManager:SaveJSON(ConfigName)
 end
 
 function SaveManager:Save(ConfigName: string): (boolean, string?)
-    if IsStringEmpty(ConfigName) then
-        return false, "Invalid config name provided"
-    end
-
-    if string.lower(ConfigName) == "autoload" then
+    if not IsValidConfigName(ConfigName) then
         return false, "Invalid config name provided"
     end
 
@@ -615,7 +638,8 @@ function SaveManager:LoadJSON(Content: string)
         Library.KeybindFrame.Visible = IsVisible
         Library.KeybindFrame.Position = Position or Library.KeybindFrame.Position
 
-        local KeybindMenuToggle = Library.Options and Library.Options.KeybindMenuOpen
+        local KeybindMenuToggle = (Library.Toggles and Library.Toggles.KeybindMenuOpen)
+            or (Library.Options and Library.Options.KeybindMenuOpen)
         if KeybindMenuToggle then
             KeybindMenuToggle:SetValue(IsVisible)
         end
@@ -928,7 +952,7 @@ function SaveManager:BuildConfigSection(Tab: any, IconName: string)
             return
         end
 
-        if string.lower(ConfigName) == "autoload" then
+        if not IsValidConfigName(ConfigName) then
             Library:Notify("Invalid config name provided.")
             return
         end
@@ -1086,6 +1110,8 @@ function SaveManager:BuildConfigSection(Tab: any, IconName: string)
         if setclipboard then
             setclipboard(EncodedData)
             Library:Notify("Copied config to your clipboard")
+        else
+            Library:Notify("Exported config JSON to the box above")
         end
     end):AddButton("Import", function()
         local ConfigJSON = ConfigJSONInput.Value
@@ -1102,7 +1128,7 @@ function SaveManager:BuildConfigSection(Tab: any, IconName: string)
         end
 
         local Typed = Trim(ConfigNameInput.Value or "")
-        local BaseName = if IsStringEmpty(Typed) or string.lower(Typed) == "autoload" then "Imported" else Typed
+        local BaseName = if IsValidConfigName(Typed) then Typed else "Imported" 
         local ConfigName, Suffix = BaseName, 1
         while DoesConfigExist(ConfigName) do
             Suffix += 1

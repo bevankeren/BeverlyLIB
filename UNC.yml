@@ -8,6 +8,17 @@ globals:
     args:
       - type: any
     must_use: true
+  clonefunction:
+    args:
+      - type: function
+    must_use: true
+  copyfunction:
+    args:
+      - type: function
+    must_use: true
+  delfile:
+    args:
+      - type: string
   game.HttpGet:
     method: true
     args:
@@ -38,6 +49,10 @@ globals:
     args:
       - type: string
     must_use: true
+  listfiles:
+    args:
+      - type: string
+    must_use: true
   makefolder:
     args:
       - type: string
@@ -45,6 +60,10 @@ globals:
     args:
       - type:
           display: Instance
+  readfile:
+    args:
+      - type: string
+    must_use: true
   setclipboard:
     args:
       - type: string

@@ -4,6 +4,9 @@ end)
 local clonefunction = (clonefunction or copyfunction or function(func) 
     return func 
 end)
+local getgenv = getgenv or function()
+    return shared
+end
 
 local HttpService: HttpService = cloneref(game:GetService("HttpService"))
 
@@ -50,6 +53,10 @@ for _, Index in DerivedSchemeIndexes do
     table.insert(SchemeIndexes, Index)
 end
 
+local DerivedOverridden: { [string]: boolean } = {}
+local SyncingDerived = false
+local DefaultFontFace: Font? = nil
+
 local ThemeManager = {
     Library = nil,
 
@@ -65,7 +72,7 @@ local ThemeManager = {
     BuiltInThemes = {
         ["Default"] = {
             1,
-            { FontColor = "e0e0e2", MainColor = "1f1f22", AccentColor = "babbc0", BackgroundColor = "131315", OutlineColor = "36363a", BackgroundImage = "" },
+            { FontColor = "f0f1f5", MainColor = "141518", AccentColor = "e0e3eb", BackgroundColor = "0b0b0d", OutlineColor = "28292f", BackgroundImage = "" },
         },
         ["BBot"] = {
             2,
@@ -145,13 +152,16 @@ local ThemeManager = {
         },
         ["Graphite Silver"] = {
             21,
-            { FontColor = "e0e0e2", MainColor = "1f1f22", AccentColor = "babbc0", BackgroundColor = "131315", OutlineColor = "36363a", BackgroundImage = "" },
+            { FontColor = "e6e7ec", MainColor = "1b1c20", AccentColor = "c4c7d0", BackgroundColor = "111215", OutlineColor = "303239", BackgroundImage = "" },
         },
     }
 }
 
 function ThemeManager:SetLibrary(Library)
     ThemeManager.Library = Library
+    if Library and Library.Scheme and Library.Scheme.Font then
+        DefaultFontFace = Library.Scheme.Font
+    end
 end
 
 --// Helpers \\--
@@ -167,8 +177,36 @@ local function IsValidFolderPath(Name: string): boolean
     return typeof(Name) == "string" and (
         Trim(Name) ~= "" and 
         not Name:match("^%s*$") and 
-        not Name:find('[<>:"|%?%*%z]')
+        not Name:find('[<>:"|%?%*%z]') and
+        not Name:find("%.%.")
     )
+end
+
+local function IsValidThemeName(Name: string): boolean
+    if IsStringEmpty(Name) then
+        return false
+    end
+    local Lower = string.lower(Trim(Name))
+    if Lower == "default" then
+        return false
+    end
+    if Name:find('[/\\<>:"|%?%*%z]') or Name:find("%.%.") then
+        return false
+    end
+    return true
+end
+
+local function ResolveFontEnum(Name: any): Enum.Font?
+    if typeof(Name) ~= "string" then
+        return nil
+    end
+    local Ok, FontEnum = pcall(function()
+        return (Enum.Font :: any)[Name]
+    end)
+    if Ok and typeof(FontEnum) == "EnumItem" then
+        return FontEnum :: Enum.Font
+    end
+    return nil
 end
 
 --// Contrast helpers \\--
@@ -242,8 +280,8 @@ local function GetThemePath(ThemeName: string): false | string
     return if CurrentThemesPath == false then false else string.format("%s/%s.json", CurrentThemesPath, ThemeName)
 end
 
-local function DoesThemeExist(ThemeName: string, IncludeBuiltIn: boolean): boolean
-    if ThemeManager.BuiltInThemes[ThemeName] then
+local function DoesThemeExist(ThemeName: string, IncludeBuiltIn: boolean?): boolean
+    if IncludeBuiltIn == true and ThemeManager.BuiltInThemes[ThemeName] then
         return true
     end
 
@@ -269,7 +307,7 @@ function ThemeManager:BuildFolderTree(SkipWhenCreated: boolean?)
     end
 
     if SkipWhenCreated == true then
-        if isfolder(Paths[1]) then
+        if isfolder(Paths[#Paths]) then
             return true
         end
     end
@@ -359,19 +397,25 @@ local function BuildCurrentThemeData(): {[string]: any}
         ThemeData.BackgroundImage = Library.Options.BackgroundImage.Value
     end
 
-    for _, SchemeIndex in SchemeIndexes do
-        ThemeData[SchemeIndex] = Library.Options[SchemeIndex].Value:ToHex()
+    for _, SchemeIndex in CoreSchemeIndexes do
+        local Option = Library.Options[SchemeIndex]
+        local Color = if Option then Option.Value else Library:GetSchemeColor(SchemeIndex)
+        ThemeData[SchemeIndex] = Color:ToHex()
+    end
+
+    for _, SchemeIndex in DerivedSchemeIndexes do
+        if DerivedOverridden[SchemeIndex] or Library.Scheme[SchemeIndex] ~= nil then
+            local Option = Library.Options[SchemeIndex]
+            local Color = if Option then Option.Value else Library:GetSchemeColor(SchemeIndex)
+            ThemeData[SchemeIndex] = Color:ToHex()
+        end
     end
 
     return ThemeData
 end
 
 function ThemeManager:SaveCustomTheme(ThemeName: string): any
-    if IsStringEmpty(ThemeName) then
-        return false, "Invalid theme name provided"
-    end
-
-    if string.lower(ThemeName) == "default" then
+    if not IsValidThemeName(ThemeName) then
         return false, "Invalid theme name provided"
     end
 
@@ -468,10 +512,17 @@ function ThemeManager:SetDefaultTheme(Theme: any)
             FinalTheme[SchemeIndex] = string.format("#%s", IndexData:ToHex())
 
         elseif IndexType == "string" then
-            LibraryScheme[SchemeIndex] = Color3.fromHex(IndexData)
-            FinalTheme[SchemeIndex] = if IndexData:sub(1, 1) == "#" then IndexData else string.format("#%s", IndexData)
+            local OkHex, ParsedColor = pcall(Color3.fromHex, IndexData)
+            if OkHex then
+                LibraryScheme[SchemeIndex] = ParsedColor
+                FinalTheme[SchemeIndex] = if IndexData:sub(1, 1) == "#" then IndexData else string.format("#%s", IndexData)
+            elseif DefaultThemeData[SchemeIndex] then
+                local Value = DefaultThemeData[SchemeIndex]
+                LibraryScheme[SchemeIndex] = Color3.fromHex(Value)
+                FinalTheme[SchemeIndex] = Value
+            end
         
-        else
+        elseif DefaultThemeData[SchemeIndex] then
             local Value = DefaultThemeData[SchemeIndex]
             LibraryScheme[SchemeIndex] = Color3.fromHex(Value)
             FinalTheme[SchemeIndex] = Value
@@ -482,17 +533,23 @@ function ThemeManager:SetDefaultTheme(Theme: any)
     local FontFace = Theme["FontFace"]
     local FontFaceType = typeof(FontFace)
     
-    if FontFaceType == "EnumItem" then
+    if FontFaceType == "EnumItem" and FontFace.EnumType == Enum.Font then
         LibraryScheme.Font = Font.fromEnum(FontFace)
         FinalTheme.FontFace = FontFace.Name
 
     elseif FontFaceType == "string" then
-        LibraryScheme.Font = Font.fromEnum(Enum.Font[FontFace] :: Enum.Font)
-        FinalTheme.FontFace = FontFace
+        local ResolvedFont = ResolveFontEnum(FontFace)
+        if ResolvedFont then
+            LibraryScheme.Font = Font.fromEnum(ResolvedFont)
+            FinalTheme.FontFace = FontFace
+        else
+            LibraryScheme.Font = Library.Scheme.Font
+        end
     
     else
         LibraryScheme.Font = Library.Scheme.Font
     end
+    DefaultFontFace = LibraryScheme.Font
 
     --// Default Scheme Colors
     for _, DefaultSchemeColor in { "RedColor", "DestructiveColor", "DarkColor", "WhiteColor" } do
@@ -542,7 +599,12 @@ function ThemeManager:LoadDefault()
     end
 
     if not ThemeManager:GetCustomTheme(ThemeName) then
-        ThemeManager.Library.Options.ThemeManager_ThemeList:SetValue(ThemeName)
+        local ThemeListOption = ThemeManager.Library.Options and ThemeManager.Library.Options.ThemeManager_ThemeList
+        if ThemeListOption then
+            ThemeListOption:SetValue(ThemeName)
+        else
+            ThemeManager:ApplyTheme(ThemeName)
+        end
         return
     end
 
@@ -654,14 +716,32 @@ end
 
 --// Apply Theme \\--
 function ThemeManager:ThemeUpdate()
+    if SyncingDerived then
+        return
+    end
+
     local Library = ThemeManager.Library
 
-    for _, SchemeIndex in SchemeIndexes do
+    for _, SchemeIndex in CoreSchemeIndexes do
         local Element = Library.Options[SchemeIndex]
         if not Element then continue end
 
         Library.Scheme[SchemeIndex] = Element.Value
     end
+
+    SyncingDerived = true
+    for _, SchemeIndex in DerivedSchemeIndexes do
+        local Element = Library.Options[SchemeIndex]
+        if DerivedOverridden[SchemeIndex] and Element then
+            Library.Scheme[SchemeIndex] = Element.Value
+        else
+            Library.Scheme[SchemeIndex] = nil
+            if Element then
+                Element:SetValue(Library:GetSchemeColor(SchemeIndex))
+            end
+        end
+    end
+    SyncingDerived = false
 
     Library:UpdateColorsUsingRegistry()
     ThemeManager:UpdateContrastWarning()
@@ -675,6 +755,11 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
     end
 
     local Library = ThemeManager.Library
+    table.clear(DerivedOverridden)
+    SyncingDerived = true
+
+    local AppliedWeather = false
+    local AppliedFont = false
 
     for Index, Value in ThemeData do
         if Index == "VideoLink" then
@@ -682,11 +767,14 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
         end
 
         if Index == "Weather" then
-            local WeatherOption = Library.Options.ThemeManager_Weather
-            if typeof(Value) == "string" and WeatherOption then
-                WeatherOption:SetValue(Value)
-            elseif typeof(Value) == "string" then
-                Library:SetWeather(Value)
+            if typeof(Value) == "string" then
+                AppliedWeather = true
+                local WeatherOption = Library.Options.ThemeManager_Weather
+                if WeatherOption then
+                    WeatherOption:SetValue(Value)
+                else
+                    Library:SetWeather(Value)
+                end
             end
 
             continue
@@ -696,12 +784,14 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
         local FinalValue = Value
 
         if Index == "FontFace" then
-            if typeof(Value) ~= "string" or not Enum.Font[Value] then continue end
-            ThemeManager.Library:SetFont(Enum.Font[Value])
+            local ResolvedFont = ResolveFontEnum(Value)
+            if not ResolvedFont then continue end
+            AppliedFont = true
+            Library:SetFont(ResolvedFont)
 
         elseif Index == "BackgroundImage" then
             if typeof(Value) ~= "string" then continue end
-            ThemeManager.Library:SetBackgroundImage(Value)
+            Library:SetBackgroundImage(Value)
 
         elseif table.find(SchemeIndexes, Index) then
             local SuccessColor, Color = pcall(Color3.fromHex, Value)
@@ -709,6 +799,9 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
 
             FinalValue = Color
             Library.Scheme[Index] = FinalValue
+            if table.find(DerivedSchemeIndexes, Index) then
+                DerivedOverridden[Index] = true
+            end
 
         else
             continue --// Unrecognized field, ignore it
@@ -719,9 +812,22 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
         end
     end
 
+    if not AppliedWeather and Library.Weather and Library.Weather ~= "None" then
+        local WeatherOption = Library.Options.ThemeManager_Weather
+        if WeatherOption then
+            WeatherOption:SetValue("None")
+        else
+            Library:SetWeather("None")
+        end
+    end
+
+    if not AppliedFont and DefaultFontFace and Library.Scheme.Font ~= DefaultFontFace then
+        Library:SetFont(DefaultFontFace)
+    end
+
     --// Derived colors this theme leaves out go back to being computed from its core colors
     for _, Index in DerivedSchemeIndexes do
-        if ThemeData[Index] ~= nil then
+        if DerivedOverridden[Index] then
             continue
         end
 
@@ -732,6 +838,7 @@ function ThemeManager:ApplyThemeData(ThemeData: any): (boolean, string?)
         end
     end
 
+    SyncingDerived = false
     ThemeManager:ThemeUpdate()
     return true
 end
@@ -875,7 +982,10 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
             Default = Library:GetSchemeColor(SchemeIndex)
         })
 
-        table.insert(ColorOptions, Library.Options[SchemeIndex])
+        table.insert(ColorOptions, {
+            Option = Library.Options[SchemeIndex],
+            SchemeIndex = SchemeIndex,
+        })
     end
 
     --// Window status: live size & position with a copy button
@@ -929,15 +1039,24 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
         Library:SetToggleButtonVisible(Enabled == true and (Mode == "Both Mobile & PC" or Library.IsMobile or IsMac))
     end
 
+    local InitialToggleVisible = Library.ToggleButton and Library.ToggleButton.Visible == true
+    local DefaultShowToggle = true
+    local DefaultToggleMode = "For Mobile & Mac Only"
+    if InitialToggleVisible and not Library.IsMobile and not IsMac then
+        DefaultToggleMode = "Both Mobile & PC"
+    elseif Library.ToggleButton and not InitialToggleVisible and (Library.IsMobile or IsMac) then
+        DefaultShowToggle = false
+    end
+
     Themesbox:AddCheckbox("ShowToggleButton", {
         Text = "Toggle Button",
-        Default = true,
+        Default = DefaultShowToggle,
         Callback = RefreshToggleButton,
     })
     Themesbox:AddDropdown("ToggleButtonMode", {
         Text = "Toggle Button Mode",
         Values = { "For Mobile & Mac Only", "Both Mobile & PC" },
-        Default = "For Mobile & Mac Only",
+        Default = DefaultToggleMode,
         Callback = RefreshToggleButton,
     })
     RefreshToggleButton()
@@ -953,6 +1072,8 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
     CreateColorOption("Toggle Low Contrast", "ToggleOffColor")
     CreateColorOption("Text Color", "FontColor")
     CreateColorOption("Deselected Text", "MutedFontColor")
+
+    ThemeManager.ContrastLabel = Themesbox:AddLabel("Contrast check: ...", true)
 
     Themesbox:AddDropdown("ThemeManager_Weather", {
         Text = "Weather",
@@ -1021,6 +1142,11 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
 
         if IsStringEmpty(Name) then
             Library:Notify("Type a theme name first.")
+            return
+        end
+
+        if not IsValidThemeName(Name) then
+            Library:Notify("Invalid theme name provided.")
             return
         end
 
@@ -1112,16 +1238,22 @@ function ThemeManager:CreateThemeManager(Themesbox: any)
         end
     end)
 
-    local function UpdateTheme()
-        ThemeManager:ThemeUpdate()
+    for _, Entry in ColorOptions do
+        local IsDerived = table.find(DerivedSchemeIndexes, Entry.SchemeIndex) ~= nil
+        Entry.Option:OnChanged(function()
+            if SyncingDerived then
+                return
+            end
+            if IsDerived then
+                DerivedOverridden[Entry.SchemeIndex] = true
+            end
+            ThemeManager:ThemeUpdate()
+        end)
     end
 
-    for _, ColorOption in ColorOptions do
-        ColorOption:OnChanged(UpdateTheme)
-    end
-
-    --// Load default
+    --// Load default & initial contrast check
     ThemeManager:LoadDefault()
+    ThemeManager:UpdateContrastWarning()
     ThemeManager.AppliedToTab = true
 
     return Themesbox

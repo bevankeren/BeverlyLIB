@@ -16,6 +16,15 @@ export type Scheme = {
     WhiteColor: Color3,
     BackgroundImage: string | number,
 
+    -- Derived / Optional overrides
+    SurfaceColor: Color3?,
+    HoverColor: Color3?,
+    InlineColor: Color3?,
+    DarkAccentColor: Color3?,
+    ToggleOffColor: Color3?,
+    MutedFontColor: Color3?,
+    ModuleAccentColor: Color3?,
+
     -- Aliases
     Red: Color3?,
     Dark: Color3?,
@@ -172,6 +181,7 @@ export type DraggableImageButton = {
 
     SetIcon: (self: DraggableImageButton, Icon: string) -> (),
     SetIconSize: (self: DraggableImageButton, Size: number) -> (),
+    Destroy: (self: DraggableImageButton) -> (),
 }
 
 export type DraggableImageButtonInfo = {
@@ -269,6 +279,22 @@ export type DropdownInfo = {
     AllowNull: boolean?,
     Searchable: boolean?,
     FormatDisplayValue: ((any) -> string)?,
+    FormatListValue: ((any) -> string)?,
+    Tooltip: string?,
+    DisabledTooltip: string?,
+    Callback: ((any) -> ())?,
+    Changed: ((any) -> ())?,
+    Disabled: boolean?,
+    Visible: boolean?,
+}
+
+export type ListBoxInfo = {
+    Text: string?,
+    Values: { [any]: any }?,
+    Default: any,
+    Height: number?,
+    Placeholder: string?,
+    AllowNull: boolean?,
     FormatListValue: ((any) -> string)?,
     Tooltip: string?,
     DisabledTooltip: string?,
@@ -729,6 +755,37 @@ export type Dropdown = {
     Destroy: (self: Dropdown) -> (),
 }
 
+export type ListBox = {
+    Connections: { RBXScriptConnection },
+    Destroyed: boolean,
+    Text: string?,
+    Value: any,
+    Values: { [any]: any },
+    AllowNull: boolean,
+    Height: number,
+    Placeholder: string,
+    Tooltip: string?,
+    DisabledTooltip: string?,
+    TooltipTable: Tooltip?,
+    Callback: (Value: any) -> (),
+    Changed: (Value: any) -> (),
+    Disabled: boolean,
+    Visible: boolean,
+    Type: "ListBox",
+    Holder: Frame,
+    Container: ScrollingFrame,
+
+    Display: (self: ListBox) -> (),
+    OnChanged: (self: ListBox, Func: (Value: any) -> ()) -> (),
+    RunChanged: (self: ListBox) -> (),
+    SetValue: (self: ListBox, Value: any) -> (),
+    SetValues: (self: ListBox, Values: { [any]: any }) -> (),
+    SetDisabled: (self: ListBox, Disabled: boolean) -> (),
+    SetVisible: (self: ListBox, Visible: boolean) -> (),
+    SetText: (self: ListBox, Text: string) -> (),
+    Destroy: (self: ListBox) -> (),
+}
+
 export type Viewport = {
     Connections: { RBXScriptConnection },
     Destroyed: boolean,
@@ -845,6 +902,7 @@ export type Element =
     | Input
     | Slider
     | Dropdown
+    | ListBox
     | Viewport
     | Image
     | Video
@@ -857,6 +915,7 @@ export type Option =
     | Input
     | Slider
     | Dropdown
+    | ListBox
     | Viewport
     | Image
     | Video
@@ -887,6 +946,7 @@ export type BaseGroupbox = {
     AddInput: (self: BaseGroupbox, Idx: string, Info: InputInfo) -> Input,
     AddSlider: (self: BaseGroupbox, Idx: string, Info: SliderInfo) -> Slider,
     AddDropdown: (self: BaseGroupbox, Idx: string, Info: DropdownInfo) -> Dropdown,
+    AddListBox: (self: BaseGroupbox, Idx: string, Info: ListBoxInfo) -> ListBox,
     AddViewport: (self: BaseGroupbox, Idx: string, Info: ViewportInfo) -> Viewport,
     AddImage: (self: BaseGroupbox, Idx: string, Info: ImageInfo) -> Image,
     AddVideo: (self: BaseGroupbox, Idx: string, Info: VideoInfo) -> Video,
@@ -1179,6 +1239,7 @@ export type KeyTab = BaseGroupbox & {
     SetVisible: (self: KeyTab, Visible: boolean) -> (),
     SetOrder: (self: KeyTab, Order: number) -> (),
     SetTooltip: (self: KeyTab, Text: string?) -> (),
+    SetSelected: (self: KeyTab, Selected: boolean) -> (),
     Destroy: (self: KeyTab) -> (),
 }
 
@@ -1207,6 +1268,7 @@ export type CustomTab = {
     SetVisible: (self: CustomTab, Visible: boolean) -> (),
     SetOrder: (self: CustomTab, NewOrder: number) -> (),
     SetTooltip: (self: CustomTab, Text: string?) -> (),
+    SetSelected: (self: CustomTab, Selected: boolean) -> (),
     Destroy: (self: CustomTab) -> (),
 }
 
@@ -1290,9 +1352,10 @@ export type DialogInfo = {
     FooterButtons: { [string]: DialogButtonInfo }?,
 }
 
-export type Dialog = {
+export type Dialog = BaseGroupbox & {
     Destroyed: boolean,
     Elements: { any },
+    DependencyBoxes: { [number]: DependencyBox },
     Container: Frame,
     OutsideClickDismiss: boolean,
 
@@ -1360,8 +1423,16 @@ export type WindowInfo = {
     AlwaysOnTop: boolean?,
     Font: (Font | Enum.Font)?,
     ToggleKeybind: Enum.KeyCode?,
+    Username: (string | boolean)?,
+    Badge: string?,
+    FooterLeft: string?,
+    FooterRight: string?,
     ShowMobileButtons: boolean?,
     MobileButtonsSide: ("Left" | "Right")?,
+    ShowToggleButton: boolean?,
+    ToggleButtonIcon: string?,
+    TabLayout: ("Top" | "Side" | string)?,
+    SideTabsWidth: number?,
     UnlockMouseWhileOpen: boolean?,
     EnableSidebarResize: boolean?,
     EnableCompacting: boolean?,
@@ -1523,6 +1594,7 @@ export type Library = {
         Groupbox: boolean,
         Dropdown: boolean,
         KeyPicker: boolean,
+        ScriptPulse: boolean,
     },
     Toggled: boolean,
     Unloaded: boolean,
@@ -1582,6 +1654,7 @@ export type Library = {
     WeatherDim: number,
     SetWeather: (self: Library, Name: string?) -> (),
     GetWeatherTypes: (self: Library) -> { string },
+    GetSchemeColor: (self: Library, Key: string) -> Color3,
     GetBetterColor: (self: Library, Color: Color3, Add: number) -> Color3,
     GetLighterColor: (self: Library, Color: Color3) -> Color3,
     GetDarkerColor: (self: Library, Color: Color3) -> Color3,
@@ -1604,6 +1677,7 @@ export type Library = {
     AddBlank: (self: Library, Frame: GuiObject, Size: UDim2) -> Frame,
     PlayTabAnimation: (self: Library, Tab: any, Showing: boolean, OnComplete: (() -> ())?) -> (),
     MakeOutline: (self: Library, Frame: GuiObject, Corner: number?, ZIndex: number?) -> Frame,
+    MakeBoxPopOut: (self: Library, Box: any, Options: { Enabled: boolean?, MaxHeight: number?, Width: number?, Header: GuiObject?, ParentBox: any? }) -> (),
     AddDraggableLabel: (
         self: Library,
         Text: string | { Text: string, Icon: string?, IconPosition: string? },
@@ -1654,78 +1728,10 @@ export type Library = {
         SoundId: (string | number)?
     ) -> Notification,
     CreateLoading: (self: Library, LoadingInfo: LoadingInfo) -> Loading,
-    CreateWindow: (
-        self: Library,
-        WindowInfo: {
-            Title: string?,
-            Footer: string?,
-            ScriptStatus: boolean?,
-            ScriptHeartbeatTimeout: number?,
-            IconRail: boolean?,
-            AdaptiveColumns: boolean?,
-            ExpandIconRail: boolean?,
-            ModuleAccents: boolean?,
-            Position: UDim2?,
-            Size: UDim2?,
-            Icon: string?,
-            IconSize: UDim2?,
-            BackgroundImage: string?,
-            AutoShow: boolean?,
-            Center: boolean?,
-            Resizable: boolean?,
-            DisableSearch: boolean?,
-            Username: (string | boolean)?,
-            Badge: string?,
-            SearchbarSize: UDim2?,
-            GlobalSearch: boolean?,
-            CornerRadius: number?,
-            NotifySide: "Left" | "Right"?,
-            AlwaysOnTop: boolean?,
-            Font: Font | Enum.Font?,
-            ToggleKeybind: Enum.KeyCode?,
-            ShowMobileButtons: boolean?,
-            MobileButtonsSide: "Left" | "Right"?,
-            ShowToggleButton: boolean?,
-            FooterLeft: string?,
-            FooterRight: string?,
-            ToggleButtonIcon: string?,
-            UnlockMouseWhileOpen: boolean?,
-            EnableSidebarResize: boolean?,
-            EnableCompacting: boolean?,
-            DisableCompactingSnap: boolean?,
-            SidebarCompacted: boolean?,
-            MinContainerWidth: number?,
-            MinSidebarWidth: number?,
-            SidebarCompactWidth: number?,
-            SidebarCollapseThreshold: number?,
-            CompactWidthActivation: number?,
-            Snapping: boolean?,
-            SnapDistance: number?,
-            SnapMargin: number?,
-            SnapAvoidCoreGui: boolean?,
-            Animations: {
-                ToggleWindow: boolean?,
-                TabSwitch: boolean?,
-                Groupbox: boolean?,
-                Dropdown: boolean?,
-                KeyPicker: boolean?,
-                ScriptPulse: boolean?,
-            }?,
-            TabTransitionTime: number?,
-            TabSwipeOffset: number?,
-            TabSwipeFrom: ("left" | "right" | "top" | "bottom" | "auto" | string)?,
-            TabLayout: ("Top" | "Side" | string)?,
-            SideTabsWidth: number?,
-            TabButtonsStyle: {
-                Gap: number?,
-                Padding: number?,
-                CornerRadius: number?,
-                Indicator: boolean?,
-                IndicatorWidth: number?,
-                IndicatorHeight: number?,
-            }?,
-        }
-    ) -> Window,
+    CreateWindow: (self: Library, WindowInfo: WindowInfo) -> Window,
+    SetToggleButtonVisible: (self: Library, Visible: boolean) -> (),
+    Minimize: (self: Library) -> (),
+    Restore: (self: Library) -> (),
     Toggle: (self: Library, Value: boolean?) -> (),
 }
 

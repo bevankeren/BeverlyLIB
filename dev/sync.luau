@@ -1,5 +1,5 @@
 --// Studio dev sync: pulls the repo from `python -m http.server 34873` in the repo root
---// and rebuilds ReplicatedStorage.Alexandria + StarterPlayerScripts.AlexandriaTest.
+--// and rebuilds ReplicatedStorage.Fluffy + StarterPlayerScripts.FluffyTest.
 local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local StarterPlayerScripts = game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
@@ -12,8 +12,8 @@ end
 
 --// In-memory stand-ins for executor file functions so the addons can run in Studio
 local FsShim = [[
-local __fs = shared.__AlexandriaFs or { files = {}, folders = {} }
-shared.__AlexandriaFs = __fs
+local __fs = shared.__FluffyFs or { files = {}, folders = {} }
+shared.__FluffyFs = __fs
 local isfolder = function(p) return __fs.folders[p] == true end
 local isfile = function(p) return __fs.files[p] ~= nil end
 local makefolder = function(p) __fs.folders[p] = true end
@@ -30,13 +30,13 @@ local clonefunction = function(f) return f end
 local getgenv = getgenv or function() return shared end
 ]]
 
-local Old = ReplicatedStorage:FindFirstChild("Alexandria")
+local Old = ReplicatedStorage:FindFirstChild("Fluffy")
 if Old then Old:Destroy() end
-local OldTest = StarterPlayerScripts:FindFirstChild("AlexandriaTest")
+local OldTest = StarterPlayerScripts:FindFirstChild("FluffyTest")
 if OldTest then OldTest:Destroy() end
 
 local Folder = Instance.new("Folder")
-Folder.Name = "Alexandria"
+Folder.Name = "Fluffy"
 Folder.Parent = ReplicatedStorage
 
 local ScriptEditorService = game:GetService("ScriptEditorService")
@@ -68,19 +68,19 @@ end
 
 local Example = Fetch("Example.lua")
 local Header = [[
-local Alexandria = game:GetService("ReplicatedStorage"):WaitForChild("Alexandria")
-local Library = require(Alexandria.Library)
-if Alexandria:FindFirstChild("Icons") then
-	Library:SetIconModule(require(Alexandria.Icons))
+local Fluffy = game:GetService("ReplicatedStorage"):WaitForChild("Fluffy")
+local Library = require(Fluffy.Library)
+if Fluffy:FindFirstChild("Icons") then
+	Library:SetIconModule(require(Fluffy.Icons))
 end
-local ThemeManager = require(Alexandria.ThemeManager)
-local SaveManager = require(Alexandria.SaveManager)
+local ThemeManager = require(Fluffy.ThemeManager)
+local SaveManager = require(Fluffy.SaveManager)
 ]]
 local Lines = string.split(Example, "\n")
 local Body = table.concat(Lines, "\n", 9)
 
 local Test = Instance.new("LocalScript")
-Test.Name = "AlexandriaTest"
+Test.Name = "FluffyTest"
 Test.Parent = StarterPlayerScripts
 SetSource(Test, Header .. Body)
 
