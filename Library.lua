@@ -10006,6 +10006,8 @@ do
             return math.clamp(Index, 1, MaxFirst)
         end
 
+        local CreatePoolRow
+
         function Dropdown:RefreshPool()
             if not MenuTable.Active and not MenuTable.Menu.Visible then
                 return
@@ -10152,7 +10154,7 @@ do
             end
         end
 
-        local function CreatePoolRow()
+        CreatePoolRow = function()
             local Row = {
                 Entry = nil,
                 Index = nil
