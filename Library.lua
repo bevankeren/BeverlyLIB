@@ -2136,18 +2136,33 @@ local ScreenGui = New("ScreenGui", {
 ParentUI(ScreenGui)
 Library.ScreenGui = ScreenGui
 
-ScreenGui.DescendantRemoving:Connect(function(Instance)
-    if not Library.Registry[Instance] then
-        return
-    end
-    task.defer(function()
-        if Instance.Parent and Instance:IsDescendantOf(ScreenGui) then
+--// Lightweight overlay ScreenGui isolates frequent animations (notifications, tooltips, island, floats)
+--// from the main window's GuiLayerCollector batch so they never force a full-window C++ rebuild.
+local OverlayScreenGui = New("ScreenGui", {
+    Name = "ObsidianOverlay",
+    DisplayOrder = 999,
+    ResetOnSpawn = false,
+    ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
+})
+ParentUI(OverlayScreenGui)
+Library.OverlayScreenGui = OverlayScreenGui
+
+local function BindRegistryCleanup(Gui: ScreenGui)
+    Gui.DescendantRemoving:Connect(function(Instance)
+        if not Library.Registry[Instance] then
             return
         end
+        task.defer(function()
+            if Instance.Parent and (Instance:IsDescendantOf(ScreenGui) or Instance:IsDescendantOf(OverlayScreenGui)) then
+                return
+            end
 
-        Library:RemoveFromRegistry(Instance)
+            Library:RemoveFromRegistry(Instance)
+        end)
     end)
-end)
+end
+BindRegistryCleanup(ScreenGui)
+BindRegistryCleanup(OverlayScreenGui)
 
 local ModalElement = New("TextButton", {
     BackgroundTransparency = 1,
@@ -2165,7 +2180,7 @@ local Floats = New("Frame", {
     Size = UDim2.fromScale(1, 1),
     ZIndex = 10,
     Active = false,
-    Parent = ScreenGui,
+    Parent = OverlayScreenGui,
 })
 
 local Overlay = New("Frame", {
@@ -2408,7 +2423,7 @@ do
         Position = UDim2.new(1, -6, 0, 6),
         Size = UDim2.new(0, 300, 1, -6),
         ZIndex = 200,
-        Parent = ScreenGui,
+        Parent = OverlayScreenGui,
     })
     table.insert(
         Library.Scales,
@@ -4527,7 +4542,7 @@ local TooltipLabel = New("TextLabel", {
     TextXAlignment = Enum.TextXAlignment.Left,
     Visible = false,
     ZIndex = 30,
-    Parent = ScreenGui,
+    Parent = OverlayScreenGui,
 })
 New("UIPadding", {
     PaddingBottom = UDim.new(0, 5),
@@ -4616,10 +4631,10 @@ function Library:AddTooltip(InfoStr: string, DisabledInfoStr: string, HoverInsta
         local Token = CurrentHoverToken
 
         local HolderGui = HoverInstance:FindFirstAncestorOfClass("ScreenGui")
-        if HolderGui and HolderGui ~= ScreenGui and Library.ActiveLoading and HolderGui == Library.ActiveLoading.ScreenGui then
+        if HolderGui and HolderGui ~= ScreenGui and HolderGui ~= OverlayScreenGui and Library.ActiveLoading and HolderGui == Library.ActiveLoading.ScreenGui then
             TooltipLabel.Parent = HolderGui
         else
-            TooltipLabel.Parent = ScreenGui
+            TooltipLabel.Parent = OverlayScreenGui
         end
 
         local function CursorAnchor()
@@ -14705,14 +14720,14 @@ function Library:CreateWindow(WindowInfo)
         end))
         Library:GiveSignal(IconRail.MouseEnter:Connect(function()
             RailHoverToken += 1
-            SetRailOpen(true, false)
+            SetRailOpen(true, true)
         end))
         Library:GiveSignal(IconRail.MouseLeave:Connect(function()
             RailHoverToken += 1
             local Token = RailHoverToken
             task.delay(0.12, function()
                 if Token == RailHoverToken and not Library.Unloaded then
-                    SetRailOpen(false, false)
+                    SetRailOpen(false, true)
                 end
             end)
         end))
@@ -14986,6 +15001,9 @@ function Library:CreateWindow(WindowInfo)
     function Window:SetAlwaysOnTop(Enabled: boolean)
         WindowInfo.AlwaysOnTop = Enabled == true
         SetAlwaysOnTop(Library.ScreenGui, WindowInfo.AlwaysOnTop)
+        if Library.OverlayScreenGui then
+            SetAlwaysOnTop(Library.OverlayScreenGui, WindowInfo.AlwaysOnTop)
+        end
     end
 
     function Window:SetSnapping(Enabled: boolean, Distance: number?, Margin: number?, AvoidCoreGui: boolean?)
@@ -18947,6 +18965,7 @@ function Library:CreateWindow(WindowInfo)
             StopWindowToggleTweens()
 
             if Library.Toggled then
+                ScreenGui.Enabled = true
                 MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 6)
                 MainFrame.Visible = true
                 TogglePosTween = TweenService:Create(MainFrame, OpenTweenInfo, {
@@ -18956,6 +18975,7 @@ function Library:CreateWindow(WindowInfo)
             else
                 OpenPosition = MainFrame.Position
                 MainFrame.Visible = false
+                ScreenGui.Enabled = false
             end
         else
             StopWindowToggleTweens()
@@ -18963,6 +18983,7 @@ function Library:CreateWindow(WindowInfo)
                 OpenPosition = MainFrame.Position
             end
             MainFrame.Visible = Library.Toggled
+            ScreenGui.Enabled = Library.Toggled
         end
         Fading = false
 
@@ -19219,7 +19240,7 @@ function Library:CreateWindow(WindowInfo)
             Text = "",
             Visible = false,
             ZIndex = 50,
-            Parent = ScreenGui,
+            Parent = OverlayScreenGui,
         })
         New("UICorner", {
             CornerRadius = UDim.new(1, 0),
@@ -20321,6 +20342,9 @@ function Library:Unload()
     if ScreenGui then
         ScreenGui:Destroy()
     end
+    if OverlayScreenGui then
+        OverlayScreenGui:Destroy()
+    end
 
     --// Clear tables & module state
     table.clear(Library.Registry)
@@ -20367,6 +20391,7 @@ function Library:Unload()
     Library.ToggleButton = nil
     Library.Island = nil
     Library.ScreenGui = nil
+    Library.OverlayScreenGui = nil
     Library.Floats = nil
     Library.Overlay = nil
     Library.WindowContainer = nil
