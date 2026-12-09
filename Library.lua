@@ -5931,6 +5931,7 @@ do
             end
 
             if HoldingKey then
+                local PrevParentValue = if KeyPicker.SyncToggleState and ParentObj.Type == "Toggle" then ParentObj.Value else nil
                 if KeyPicker.Mode == "Toggle" then
                     KeyPicker.Toggled = not KeyPicker.Toggled
                     KeyPicker:DoClick()
@@ -5965,6 +5966,9 @@ do
                 end
 
                 KeyPicker:Update()
+                if KeyPicker.SyncToggleState and ParentObj.Type == "Toggle" and ParentObj.NotifyToggleChange and ParentObj.Value ~= PrevParentValue then
+                    ParentObj:NotifyToggleChange()
+                end
             end
         end))
 
@@ -8409,15 +8413,27 @@ do
             Label.Text = Text
         end
 
+        function Toggle:NotifyToggleChange()
+            if not RenderAsSwitch or Info.NotifyOnChange == false or Toggle.Destroyed or Library.Unloaded then
+                return
+            end
+            if Toggle.ActiveNotification and not Toggle.ActiveNotification.Destroyed then
+                Toggle.ActiveNotification:Destroy("replaced")
+            end
+            Toggle.ActiveNotification = Library:Notify({
+                Title = Toggle.Text,
+                Description = if Toggle.Value then "Enabled" else "Disabled",
+                Time = 2.2,
+            })
+        end
+
         table.insert(Toggle.Connections, Button.MouseButton1Click:Connect(function()
             if Toggle.Disabled then
                 return
             end
 
             Toggle:SetValue(not Toggle.Value)
-            if RenderAsSwitch and Info.NotifyOnChange ~= false and not Toggle.Destroyed and not Library.Unloaded and Library.ShowControlToast then
-                Library.ShowControlToast(string.format("%s: %s", Toggle.Text, if Toggle.Value then "On" else "Off"))
-            end
+            Toggle:NotifyToggleChange()
         end))
 
         if typeof(Toggle.Tooltip) == "string" or typeof(Toggle.DisabledTooltip) == "string" then
@@ -14670,44 +14686,22 @@ function Library:CreateWindow(WindowInfo)
                 return Library.Animations.ScriptPulse ~= false
             end)
         end
-        local ControlToast = New("TextLabel", {
-            AnchorPoint = Vector2.new(1, 1),
-            BackgroundColor3 = "SurfaceColor",
-            BorderSizePixel = 0,
-            FontFace = "FontMedium",
-            Position = UDim2.new(1, -12, 1, -BottomInset - 8),
-            Size = UDim2.new(0.48, 0, 0, 28),
-            Text = "",
-            TextSize = 11,
-            TextTruncate = Enum.TextTruncate.AtEnd,
-            Visible = false,
-            ZIndex = 8,
-            Parent = MainFrame,
-        })
-        New("UISizeConstraint", { MaxSize = Vector2.new(230, 28), Parent = ControlToast })
-        New("UIPadding", { PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10), Parent = ControlToast })
-        RegisterCorner(New("UICorner", {
-            CornerRadius = UDim.new(0, math.max(0, WindowInfo.CornerRadius / 2)),
-            Parent = ControlToast,
-        }), true)
-        New("UIStroke", { Color = "ModuleAccentColor", Transparency = 0.45, Parent = ControlToast })
-        local ControlToastToken = 0
+        local ActiveControlToast
         local function ShowControlToast(Message)
-            if Library.Unloaded or not MainFrame.Visible then
+            if Library.Unloaded then
                 return
             end
-            ControlToastToken += 1
-            local Token = ControlToastToken
-            ControlToast.Text = Message
-            ControlToast.Visible = true
-            task.delay(1.45, function()
-                if not Library.Unloaded and Token == ControlToastToken then
-                    ControlToast.Visible = false
-                end
-            end)
+            if ActiveControlToast and not ActiveControlToast.Destroyed then
+                ActiveControlToast:Destroy("replaced")
+            end
+            ActiveControlToast = Library:Notify({
+                Description = tostring(Message),
+                Time = 2.2,
+            })
         end
         Library.ShowControlToast = ShowControlToast
         Library:OnUnload(function()
+            ActiveControlToast = nil
             if Library.ShowControlToast == ShowControlToast then
                 Library.ShowControlToast = nil
             end
