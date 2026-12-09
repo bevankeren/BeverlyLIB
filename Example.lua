@@ -14,9 +14,8 @@ local Window = Library:CreateWindow({
 	Title = "Fluffy",
 	Version = "0.0.0.2", -- muted line under the title; change later with Window:SetVersion
 	TabLayout = "Top", -- modules on the icon rail, with contextual sections made by AddSubTab
-	Footer = "fluffy · example", -- centred
-	FooterLeft = "discord.gg/example", -- optional corner texts; change later with
-	FooterRight = "Build: dev", --         Window:SetFooterLeft / SetFooterRight
+	Footer = "fluffy", -- centred
+	FooterLeft = "discord.gg/example", -- optional corner texts; change later with Window:SetFooterLeft / SetFooterRight
 
 	-- Header, right side: a muted player name
 	Username = true, -- true shows the local player's name; a string shows that text

@@ -12923,7 +12923,7 @@ local function CreateScriptPulse(Parent, Animate)
         BackgroundTransparency = 1,
         FontFace = "FontMedium",
         Position = UDim2.fromOffset(74, 0),
-        Size = UDim2.new(1, -84, 1, 0),
+        Size = UDim2.new(1, -86, 1, 0),
         Text = "Idle",
         TextSize = 11,
         TextTransparency = 0.1,
@@ -12931,26 +12931,6 @@ local function CreateScriptPulse(Parent, Animate)
         TextXAlignment = Enum.TextXAlignment.Left,
         Parent = Strip,
     })
-    local SectionLabel = New("TextLabel", {
-        AnchorPoint = Vector2.new(1, 0),
-        BackgroundTransparency = 1,
-        FontFace = "FontMedium",
-        Position = UDim2.new(1, -12, 0, 0),
-        Size = UDim2.fromOffset(76, 28),
-        Text = "Fluffy Pulse",
-        TextColor3 = "MutedFontColor",
-        TextSize = 10,
-        TextTransparency = 0.15,
-        TextXAlignment = Enum.TextXAlignment.Right,
-        Parent = Strip,
-    })
-    local function FitLabel()
-        local Room = Strip.AbsoluteSize.X / math.max(Library.DPIScale, 0.01) >= 320
-        SectionLabel.Visible = Room
-        StatusText.Size = UDim2.new(1, if Room then -164 else -84, 1, 0)
-    end
-    Library:GiveSignal(Strip:GetPropertyChangedSignal("AbsoluteSize"):Connect(FitLabel))
-    FitLabel()
     local Phase = New("NumberValue", { Value = -2, Parent = Strip })
     local ActiveTween
     local LastFlash = -math.huge
@@ -13145,7 +13125,6 @@ function Library:CreateWindow(WindowInfo)
     local SetRailOpen
     local RailOpen, RailTween, RailHoverToken = false, nil, 0
     local DialogStack = {}
-    local DefaultMonogram = false
 
     do
         local KeybindFrame, KeybindContainer, _, KeybindDivider, KeybindLabelPadding = Library:AddDraggableMenu("Keybinds")
@@ -13586,41 +13565,10 @@ function Library:CreateWindow(WindowInfo)
             Parent = TitleHolder,
         })
 
-        local function GetTitleMonogram(TitleText: string?): string
-            local Letter = tostring(TitleText or ""):match("%a")
-            return if Letter then string.upper(Letter) else "B"
-        end
-
         if WindowInfo.Icon then
             WindowIcon = Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
                 Size = WindowInfo.IconSize,
                 Parent = TitleHolder,
-            })
-        else
-            DefaultMonogram = true
-            WindowIcon = New("TextLabel", {
-                BackgroundColor3 = "MainColor",
-                BorderSizePixel = 0,
-                FontFace = "FontBold",
-                Size = UDim2.fromOffset(25, 25),
-                Text = GetTitleMonogram(WindowInfo.Title),
-                TextColor3 = "AccentColor",
-                TextSize = 13,
-                Parent = TitleHolder,
-            })
-            New("UIGradient", {
-                Color = ColorSequence.new(Color3.fromRGB(255, 255, 255), Color3.fromRGB(205, 210, 224)),
-                Rotation = 135,
-                Parent = WindowIcon,
-            })
-            RegisterCorner(New("UICorner", {
-                CornerRadius = UDim.new(0, math.max(0, WindowInfo.CornerRadius / 2)),
-                Parent = WindowIcon,
-            }), true)
-            New("UIStroke", {
-                Color = "AccentColor",
-                Transparency = 0.62,
-                Parent = WindowIcon,
             })
         end
 
@@ -14889,10 +14837,6 @@ function Library:CreateWindow(WindowInfo)
 
         WindowTitle.Text = title
         WindowInfo.Title = title
-        if DefaultMonogram and WindowIcon and WindowIcon:IsA("TextLabel") then
-            local Letter = title:match("%a")
-            WindowIcon.Text = if Letter then string.upper(Letter) else "B"
-        end
         RefreshWindowTitleSize()
         if RenderIslandStatus then
             RenderIslandStatus(ScriptStatus.Get().State)
