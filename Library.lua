@@ -444,7 +444,7 @@ local Templates = {
 
         --// Animations \\--
         Animations = {
-            ToggleWindow = true,
+            ToggleWindow = false,
             TabSwitch = false,
             Groupbox = false,
             Dropdown = true,
@@ -7539,16 +7539,19 @@ do
         if Label.DoesWrap then
             Label:Display()
 
-            local Last = TextLabel.AbsoluteSize
+            local LastX = TextLabel.AbsoluteSize.X
             table.insert(Label.Connections, TextLabel:GetPropertyChangedSignal("AbsoluteSize"):Connect(function()
-                if TextLabel.AbsoluteSize == Last then
+                local CurX = TextLabel.AbsoluteSize.X
+                if math.abs(CurX - LastX) < 0.5 then
                     return
                 end
+                LastX = CurX
 
+                local PrevHeight = TextLabel.Size.Y.Offset
                 Label:Display()
-                Last = TextLabel.AbsoluteSize
-
-                Groupbox:Resize()
+                if TextLabel.Size.Y.Offset ~= PrevHeight then
+                    Groupbox:Resize()
+                end
             end))
         else
             New("UIListLayout", {
@@ -14599,6 +14602,7 @@ function Library:CreateWindow(WindowInfo)
             ScrollingDirection = Enum.ScrollingDirection.Y,
             Size = UDim2.new(0, math.max(0, RailWidth), 1, -HeaderRowHeight - BottomInset - 1),
             Visible = false,
+            ZIndex = 12,
             Parent = MainFrame,
         })
         New("UIListLayout", {
@@ -14615,6 +14619,7 @@ function Library:CreateWindow(WindowInfo)
             Position = UDim2.fromOffset(RailWidth, HeaderRowHeight + 1),
             Size = UDim2.new(0, 1, 1, -HeaderRowHeight - BottomInset - 1),
             Visible = false,
+            ZIndex = 12,
             Parent = MainFrame,
         })
         Library:GiveSignal(IconRail:GetPropertyChangedSignal("Visible"):Connect(function()
@@ -14660,11 +14665,8 @@ function Library:CreateWindow(WindowInfo)
                 return
             end
             local Extent = math.max(0, IconRail.Size.X.Offset)
-            local Left = WindowPadding + Extent + 1
-            local Top = HeaderRowHeight + 10
             IconRailDivider.Position = UDim2.fromOffset(Extent, HeaderRowHeight + 1)
-            Container.Position = UDim2.fromOffset(Left, Top)
-            Container.Size = UDim2.new(1, -Left - WindowPadding, 1, -Top - BottomInset)
+            IconRail.BackgroundTransparency = if Extent > RailWidth + 2 then 0.04 else 0.3
             local ShowLabels = Extent >= 106
             for _, Entry in RailEntries do
                 Entry.Label.Visible = ShowLabels
@@ -18910,18 +18912,13 @@ function Library:CreateWindow(WindowInfo)
 
     local OpenPosition = MainFrame.Position
     local ToggleAnimToken = 0
-    local TogglePosTween, ToggleScaleTween
-    local OpenTweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-    local CloseTweenInfo = TweenInfo.new(0.13, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+    local TogglePosTween
+    local OpenTweenInfo = TweenInfo.new(0.14, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
 
     local function StopWindowToggleTweens()
         if TogglePosTween then
             StopTween(TogglePosTween, true)
             TogglePosTween = nil
-        end
-        if ToggleScaleTween then
-            StopTween(ToggleScaleTween, true)
-            ToggleScaleTween = nil
         end
     end
     Library:OnUnload(StopWindowToggleTweens)
@@ -18947,66 +18944,27 @@ function Library:CreateWindow(WindowInfo)
 
         if Library.Animations and Library.Animations.ToggleWindow == true then
             ToggleAnimToken += 1
-            local Token = ToggleAnimToken
             StopWindowToggleTweens()
 
-            local BaseScale = Library.DPIScale
-            local Drift = UDim2.fromOffset(0, Library.WindowSlideOffset)
             if Library.Toggled then
-                Fading = false
-                MainFrame.Position = OpenPosition + Drift
-                if MainScale then
-                    MainScale.Scale = BaseScale * 0.97
-                end
+                MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 6)
                 MainFrame.Visible = true
-
                 TogglePosTween = TweenService:Create(MainFrame, OpenTweenInfo, {
                     Position = OpenPosition,
                 })
                 TogglePosTween:Play()
-                if MainScale then
-                    ToggleScaleTween = TweenService:Create(MainScale, OpenTweenInfo, {
-                        Scale = BaseScale,
-                    })
-                    ToggleScaleTween:Play()
-                end
             else
-                if not Fading then
-                    OpenPosition = MainFrame.Position
-                end
-                Fading = true
-
-                TogglePosTween = TweenService:Create(MainFrame, CloseTweenInfo, {
-                    Position = OpenPosition + Drift,
-                })
-                TogglePosTween:Play()
-                if MainScale then
-                    ToggleScaleTween = TweenService:Create(MainScale, CloseTweenInfo, {
-                        Scale = BaseScale * 0.97,
-                    })
-                    ToggleScaleTween:Play()
-                end
-
-                TogglePosTween.Completed:Once(function()
-                    if Token ~= ToggleAnimToken or Library.Unloaded then
-                        return
-                    end
-                    MainFrame.Visible = false
-                    MainFrame.Position = OpenPosition
-                    if MainScale then
-                        MainScale.Scale = Library.DPIScale
-                    end
-                    Fading = false
-                end)
+                OpenPosition = MainFrame.Position
+                MainFrame.Visible = false
             end
         else
             StopWindowToggleTweens()
-            Fading = false
-            if MainScale then
-                MainScale.Scale = Library.DPIScale
+            if not Library.Toggled then
+                OpenPosition = MainFrame.Position
             end
             MainFrame.Visible = Library.Toggled
         end
+        Fading = false
 
         if WindowInfo.UnlockMouseWhileOpen then
             ModalElement.Modal = Library.Toggled
