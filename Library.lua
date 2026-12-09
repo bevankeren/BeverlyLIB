@@ -2137,6 +2137,9 @@ ParentUI(ScreenGui)
 Library.ScreenGui = ScreenGui
 
 ScreenGui.DescendantRemoving:Connect(function(Instance)
+    if not Library.Registry[Instance] then
+        return
+    end
     task.defer(function()
         if Instance.Parent and Instance:IsDescendantOf(ScreenGui) then
             return
@@ -2482,21 +2485,45 @@ function Library:GetKeyString(KeyCode: Enum.KeyCode)
     return KeyCode.Name
 end
 
+local CachedTextBoundsParams = Instance.new("GetTextBoundsParams")
+CachedTextBoundsParams.RichText = true
+local TextBoundsCache = {}
+local TextBoundsCacheCount = 0
+
 function Library:GetTextBounds(Text: string, Font: Font, Size: number, Width: number?): (number, number)
     local Scale = Library.DPIScale
-    local Params = Instance.new("GetTextBoundsParams")
-    Params.Text = Text
-    Params.RichText = true
-    Params.Font = Font
-    Params.Size = Size * Scale
-    if Width then
-        Params.Width = Width * Scale
-    else
-        Params.Width = GetViewportSize().X - 32
+    local EffectiveWidth = if Width then Width * Scale else GetViewportSize().X - 32
+    local CacheKey = string.format(
+        "%s\0%s\0%d\0%d\0%.2f\0%.1f\0%.2f",
+        Text,
+        Font.Family,
+        Font.Weight.Value,
+        Font.Style.Value,
+        Size,
+        EffectiveWidth,
+        Scale
+    )
+    local Cached = TextBoundsCache[CacheKey]
+    if Cached then
+        return Cached[1], Cached[2]
     end
 
-    local Bounds = TextService:GetTextBoundsAsync(Params)
-    return math.ceil(Bounds.X / Scale), math.ceil(Bounds.Y / Scale)
+    CachedTextBoundsParams.Text = Text
+    CachedTextBoundsParams.Font = Font
+    CachedTextBoundsParams.Size = Size * Scale
+    CachedTextBoundsParams.Width = EffectiveWidth
+
+    local Bounds = TextService:GetTextBoundsAsync(CachedTextBoundsParams)
+    local X, Y = math.ceil(Bounds.X / Scale), math.ceil(Bounds.Y / Scale)
+
+    if TextBoundsCacheCount >= 512 then
+        table.clear(TextBoundsCache)
+        TextBoundsCacheCount = 0
+    end
+    TextBoundsCache[CacheKey] = { X, Y }
+    TextBoundsCacheCount += 1
+
+    return X, Y
 end
 
 function Library:MouseIsOverFrame(Frame: GuiObject, Mouse: Vector2): boolean
@@ -4320,11 +4347,7 @@ function Library:AddContextMenu(
             local Tween = TweenService:Create(Menu, TweenInfo, { Size = OpenSize })
             Table.OpenCloseTween = Tween
 
-            local Connection; Connection = Library:GiveSignal(Tween.Completed:Once(function()
-                if Connection then
-                    Connection:Disconnect()
-                end
-
+            Tween.Completed:Once(function()
                 if Table.OpenCloseTween == Tween then
                     StopTween(Table.OpenCloseTween, true)
                     Table.OpenCloseTween = nil
@@ -4336,7 +4359,7 @@ function Library:AddContextMenu(
                         PositionOverlayMenu()
                     end
                 end
-            end))
+            end)
 
             Tween:Play()
         else
@@ -4415,11 +4438,7 @@ function Library:AddContextMenu(
             local Tween = TweenService:Create(Menu, TweenInfo, { Size = CollapsedSize })
             Table.OpenCloseTween = Tween
 
-            local Connection; Connection = Library:GiveSignal(Tween.Completed:Once(function()
-                if Connection then
-                    Connection:Disconnect()
-                end
-
+            Tween.Completed:Once(function()
                 if Table.OpenCloseTween == Tween then
                     StopTween(Table.OpenCloseTween, true)
                     Table.OpenCloseTween = nil
@@ -4429,7 +4448,7 @@ function Library:AddContextMenu(
                         Menu.AutomaticSize = Enum.AutomaticSize.Y
                     end
                 end
-            end))
+            end)
 
             Tween:Play()
         else
@@ -7502,11 +7521,19 @@ do
         end
 
         function Label:SetText(Text: string)
+            if Label.Text == Text then
+                return
+            end
             Label.Text = Text
             TextLabel.Text = Text
 
-            Label:Display()
-            Groupbox:Resize()
+            if Label.DoesWrap then
+                local PrevHeight = TextLabel.Size.Y.Offset
+                Label:Display()
+                if TextLabel.Size.Y.Offset ~= PrevHeight then
+                    Groupbox:Resize()
+                end
+            end
         end
 
         if Label.DoesWrap then
@@ -9749,6 +9776,10 @@ do
                     MenuCorner.BottomRightRadius = Half
                     MenuCorner.BottomLeftRadius = Half
                 end
+
+                if Active and Dropdown.RefreshPool then
+                    Dropdown:RefreshPool()
+                end
             end,
             false,
             "bottom",
@@ -9976,7 +10007,16 @@ do
         end
 
         function Dropdown:RefreshPool()
+            if not MenuTable.Active and not MenuTable.Menu.Visible then
+                return
+            end
+
             local Total = #FilteredEntries
+            local Needed = math.min(PoolSize, Total)
+            while #Pool < Needed do
+                table.insert(Pool, CreatePoolRow())
+            end
+
             local First = GetFirstVisibleIndex()
 
             for SlotIndex, Row in Pool do
@@ -10354,12 +10394,10 @@ do
 
             MenuTable.Menu.CanvasPosition = Vector2.new(0, 0)
 
-            Dropdown:RefreshPool()
             Dropdown:RecalculateListSize(#FilteredEntries)
-        end
-
-        for _ = 1, PoolSize do
-            table.insert(Pool, CreatePoolRow())
+            if MenuTable.Active or MenuTable.Menu.Visible then
+                Dropdown:RefreshPool()
+            end
         end
 
         if Info.Multi then
@@ -12970,6 +13008,14 @@ local function CreateScriptPulse(Parent, Animate)
     end))
     Library:OnUnload(ClearFlash)
 
+    local function RefreshPulseColor()
+        local Color = TraceColor()
+        StatusDot.BackgroundColor3 = Color
+        for _, Segment in Segments do
+            Segment.BackgroundColor3 = Color
+        end
+    end
+
     return Strip, function(NextState, Detail, Heartbeat)
         local Changed = State ~= NextState
         State = NextState
@@ -12996,7 +13042,7 @@ local function CreateScriptPulse(Parent, Animate)
             ActiveTween = TweenService:Create(Phase, Sweep, { Value = #Segments + 2 })
             ActiveTween:Play()
         end
-    end
+    end, RefreshPulseColor
 end
 
 function Library:CreateWindow(WindowInfo)
@@ -13079,6 +13125,7 @@ function Library:CreateWindow(WindowInfo)
     Library.TabSwipeFrom = WindowInfo.TabSwipeFrom or "right"
 
     local MainFrame
+    local MainScale
     local DividerLine
     local TitleHolder
     local WindowTitle
@@ -13125,7 +13172,7 @@ function Library:CreateWindow(WindowInfo)
     local RefreshWindowTitleSize
     local FitTopTabsBounds
     local SyncSubTabStrips
-    local StatusStrip, RenderStatus, RenderIslandStatus
+    local StatusStrip, RenderStatus, RefreshPulseColor, RenderIslandStatus
     local IconRail, HeaderDivider
     local RailEntries = {}
     local ModuleAccentPool = {
@@ -13395,12 +13442,10 @@ function Library:CreateWindow(WindowInfo)
             CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
             Parent = MainFrame,
         }), false)
-        table.insert(
-            Library.Scales,
-            New("UIScale", {
-                Parent = MainFrame,
-            })
-        )
+        MainScale = New("UIScale", {
+            Parent = MainFrame,
+        })
+        table.insert(Library.Scales, MainScale)
         Library:AddOutline(MainFrame, 0.12)
 
         --// Subtle top catch-light hairline along the top edge of the shell
@@ -14682,7 +14727,7 @@ function Library:CreateWindow(WindowInfo)
             Parent = MainFrame,
         })
         if StatusHeight > 0 then
-            StatusStrip, RenderStatus = CreateScriptPulse(MainFrame, function()
+            StatusStrip, RenderStatus, RefreshPulseColor = CreateScriptPulse(MainFrame, function()
                 return Library.Animations.ScriptPulse ~= false
             end)
         end
@@ -15339,10 +15384,14 @@ function Library:CreateWindow(WindowInfo)
                 for Property, Index in Properties do
                     if Index == "ModuleAccentColor" then
                         Instance[Property] = Color
-                    elseif typeof(Index) == "function" then
-                        Instance[Property] = Index()
                     end
                 end
+            end
+            if RefreshPulseColor then
+                RefreshPulseColor()
+            end
+            if RenderIslandStatus then
+                RenderIslandStatus(ScriptStatus.Get().State)
             end
         end
         for Tab, Entry in RailEntries do
@@ -16854,6 +16903,10 @@ function Library:CreateWindow(WindowInfo)
 
             local ResizeTween
             local CollapseArrowTween
+            local LastTargetSize
+            local LastContainerSize
+            local LastNeedsScroll
+            local LastCollapsed
 
             local function RefreshBoxHolderLayout()
                 BoxHolder.AutomaticSize = Enum.AutomaticSize.None
@@ -16865,10 +16918,6 @@ function Library:CreateWindow(WindowInfo)
             function Groupbox:Resize(Instant: boolean?)
                 if Groupbox.Destroyed then
                     return
-                end
-                if ResizeTween then
-                    StopTween(ResizeTween, true)
-                    ResizeTween = nil
                 end
 
                 local Scale = math.max(Library.DPIScale, 0.01)
@@ -16882,11 +16931,29 @@ function Library:CreateWindow(WindowInfo)
                 end
 
                 local NeedsScroll = ContentSize > ContainerSize + 1
+                local TargetSize = UDim2.new(1, 0, 0, if Groupbox.Collapsed then TopSize else (TopSize + 1 + ContainerSize))
+                if
+                    LastTargetSize == TargetSize
+                    and LastContainerSize == ContainerSize
+                    and LastNeedsScroll == NeedsScroll
+                    and LastCollapsed == Groupbox.Collapsed
+                then
+                    return
+                end
+                LastTargetSize = TargetSize
+                LastContainerSize = ContainerSize
+                LastNeedsScroll = NeedsScroll
+                LastCollapsed = Groupbox.Collapsed
+
+                if ResizeTween then
+                    StopTween(ResizeTween, true)
+                    ResizeTween = nil
+                end
+
                 GroupboxContainer.CanvasSize = UDim2.fromOffset(0, if NeedsScroll then ContentSize else 0)
                 GroupboxContainer.ScrollingEnabled = NeedsScroll
                 GroupboxContainer.ScrollBarImageTransparency = if NeedsScroll then 0.55 else 1
 
-                local TargetSize = UDim2.new(1, 0, 0, if Groupbox.Collapsed then TopSize else (TopSize + 1 + ContainerSize))
                 GroupboxContainer.Size = UDim2.new(1, 0, 0, ContainerSize)
                 GroupboxLine.Visible = not Groupbox.Collapsed
 
@@ -16895,18 +16962,14 @@ function Library:CreateWindow(WindowInfo)
                     local Tween = TweenService:Create(GroupboxHolder, TweenInfo, { Size = TargetSize })
                     ResizeTween = Tween
 
-                    local Connection; Connection = Library:GiveSignal(Tween.Completed:Once(function()
-                        if Connection then
-                            Connection:Disconnect()
-                        end
-
+                    Tween.Completed:Once(function()
                         if ResizeTween == Tween then
                             StopTween(ResizeTween, true)
                             ResizeTween = nil
                         end
 
                         RefreshBoxHolderLayout()
-                    end))
+                    end)
 
                     Tween:Play()
                 else
@@ -16947,16 +17010,12 @@ function Library:CreateWindow(WindowInfo)
                     local Tween = TweenService:Create(GroupboxCollapseArrow, TweenInfo, { Rotation = TargetRotation })
                     CollapseArrowTween = Tween
 
-                    local Connection; Connection = Library:GiveSignal(Tween.Completed:Connect(function()
-                        if Connection then
-                            Connection:Disconnect()
-                        end
-
+                    Tween.Completed:Once(function()
                         if CollapseArrowTween == Tween then
                             StopTween(CollapseArrowTween, true)
                             CollapseArrowTween = nil
                         end
-                    end))
+                    end)
 
                     Tween:Play()
                 else
@@ -18847,38 +18906,25 @@ function Library:CreateWindow(WindowInfo)
         return Dialog
     end
 
-    local GuiProperties = { "BackgroundTransparency" }
-    local ImageProperties = { "BackgroundTransparency", "ImageTransparency" }
-    local TextProperties = { "BackgroundTransparency", "TextTransparency" }
-    local StrokeProperties = { "Transparency" }
-
     local OpenPosition = MainFrame.Position
+    local ToggleAnimToken = 0
+    local TogglePosTween, ToggleScaleTween
+    local OpenTweenInfo = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+    local CloseTweenInfo = TweenInfo.new(0.13, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 
-    local function FadeInstance(Desc, Properties)
-        local Cache = TransparencyCache[Desc]
-        if not Cache then
-            Cache = {}
-            TransparencyCache[Desc] = Cache
+    local function StopWindowToggleTweens()
+        if TogglePosTween then
+            StopTween(TogglePosTween, true)
+            TogglePosTween = nil
         end
-
-        for _, Prop in Properties do
-            if not Library.Toggled then
-                Cache[Prop] = Desc[Prop]
-            end
-
-            if Cache[Prop] ~= nil and Cache[Prop] ~= 1 then
-                TweenService:Create(Desc, Library.WindowAnimationInfo, {
-                    [Prop] = Library.Toggled and Cache[Prop] or 1,
-                }):Play()
-            end
+        if ToggleScaleTween then
+            StopTween(ToggleScaleTween, true)
+            ToggleScaleTween = nil
         end
     end
+    Library:OnUnload(StopWindowToggleTweens)
 
     function Window:Toggle(Value: boolean?)
-        if Fading then
-            return
-        end
-
         local TargetToggled = if typeof(Value) == "boolean" then Value else not Library.Toggled
         if TargetToggled == Library.Toggled then
             return
@@ -18898,55 +18944,65 @@ function Library:CreateWindow(WindowInfo)
         SetWeatherShown(Library.Toggled)
 
         if Library.Animations and Library.Animations.ToggleWindow == true then
-            local FadeTime = Library.WindowAnimationInfo.Time
-            Fading = true
+            ToggleAnimToken += 1
+            local Token = ToggleAnimToken
+            StopWindowToggleTweens()
 
-            --// Everything fades together while the window drifts a few pixels down (out) or up (in)
+            local BaseScale = Library.DPIScale
             local Drift = UDim2.fromOffset(0, Library.WindowSlideOffset)
             if Library.Toggled then
+                Fading = false
                 MainFrame.Position = OpenPosition + Drift
+                if MainScale then
+                    MainScale.Scale = BaseScale * 0.97
+                end
                 MainFrame.Visible = true
 
-                TweenService:Create(MainFrame, Library.WindowAnimationInfo, {
+                TogglePosTween = TweenService:Create(MainFrame, OpenTweenInfo, {
                     Position = OpenPosition,
-                }):Play()
+                })
+                TogglePosTween:Play()
+                if MainScale then
+                    ToggleScaleTween = TweenService:Create(MainScale, OpenTweenInfo, {
+                        Scale = BaseScale,
+                    })
+                    ToggleScaleTween:Play()
+                end
             else
-                OpenPosition = MainFrame.Position
+                if not Fading then
+                    OpenPosition = MainFrame.Position
+                end
+                Fading = true
 
-                TweenService:Create(MainFrame, Library.WindowAnimationInfo, {
+                TogglePosTween = TweenService:Create(MainFrame, CloseTweenInfo, {
                     Position = OpenPosition + Drift,
-                }):Play()
-            end
-
-            FadeInstance(MainFrame, { "BackgroundTransparency" })
-
-            for _, Instance in MainFrame:GetDescendants() do
-                if Instance == TopBar then
-                    continue
+                })
+                TogglePosTween:Play()
+                if MainScale then
+                    ToggleScaleTween = TweenService:Create(MainScale, CloseTweenInfo, {
+                        Scale = BaseScale * 0.97,
+                    })
+                    ToggleScaleTween:Play()
                 end
 
-                if Instance:IsA("GuiObject") then
-                    local ClassName = Instance.ClassName
-                    if ClassName == "ImageLabel" or ClassName == "ImageButton" then
-                        FadeInstance(Instance, ImageProperties)
-                    elseif ClassName == "TextLabel" or ClassName == "TextBox" or ClassName == "TextButton" then
-                        FadeInstance(Instance, TextProperties)
-                    else
-                        FadeInstance(Instance, GuiProperties)
+                TogglePosTween.Completed:Once(function()
+                    if Token ~= ToggleAnimToken or Library.Unloaded then
+                        return
                     end
-                elseif Instance.ClassName == "UIStroke" then
-                    FadeInstance(Instance, StrokeProperties)
-                end
-            end
-
-            task.delay(FadeTime, function()
-                MainFrame.Visible = Library.Toggled
-                if not Library.Toggled then
+                    MainFrame.Visible = false
                     MainFrame.Position = OpenPosition
-                end
-                Fading = false
-            end)
+                    if MainScale then
+                        MainScale.Scale = Library.DPIScale
+                    end
+                    Fading = false
+                end)
+            end
         else
+            StopWindowToggleTweens()
+            Fading = false
+            if MainScale then
+                MainScale.Scale = Library.DPIScale
+            end
             MainFrame.Visible = Library.Toggled
         end
 
