@@ -287,14 +287,19 @@ local Library = {
     --// FontMedium and FontBold are derived from these when a theme omits them
     IsLightTheme = false,
     Scheme = {
-        BackgroundColor = Color3.fromRGB(11, 11, 13),
-        MainColor = Color3.fromRGB(20, 21, 24),
-        AccentColor = Color3.fromRGB(224, 227, 235),
-        OutlineColor = Color3.fromRGB(40, 41, 47),
-        FontColor = Color3.fromRGB(240, 241, 245),
-        Font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+        BackgroundColor = Color3.fromRGB(14, 11, 10),
+        MainColor = Color3.fromRGB(31, 25, 23),
+        SurfaceColor = Color3.fromRGB(21, 17, 16),
+        HoverColor = Color3.fromRGB(41, 33, 30),
+        InlineColor = Color3.fromRGB(51, 41, 38),
+        ToggleOffColor = Color3.fromRGB(31, 25, 23),
+        AccentColor = Color3.fromRGB(255, 122, 48),
+        OutlineColor = Color3.fromRGB(51, 41, 38),
+        FontColor = Color3.fromRGB(242, 236, 232),
+        MutedFontColor = Color3.fromRGB(150, 138, 132),
+        Font = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular),
 
-        RedColor = Color3.fromRGB(242, 92, 92),
+        RedColor = Color3.fromRGB(255, 86, 86),
         DestructiveColor = Color3.fromRGB(210, 48, 56),
         DarkColor = Color3.new(0, 0, 0),
         WhiteColor = Color3.new(1, 1, 1),
@@ -390,11 +395,11 @@ local Templates = {
         IconRail = true,
         AdaptiveColumns = true,
         ExpandIconRail = true,
-        ModuleAccents = true,
+        ModuleAccents = false,
         Version = nil, --// shown under the title, e.g. "0.0.0.2" -> "Version: 0.0.0.2"
 
         Position = UDim2.fromOffset(6, 6),
-        Size = UDim2.fromOffset(900, 460),
+        Size = UDim2.fromOffset(740, 540),
         IconSize = UDim2.fromOffset(18, 18),
 
         AutoShow = true,
@@ -415,7 +420,7 @@ local Templates = {
         CornerRadius = 10,
         NotifySide = "Right",
 
-        Font = Font.new("rbxasset://fonts/families/GothamSSm.json", Enum.FontWeight.Medium),
+        Font = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular),
         ToggleKeybind = Enum.KeyCode.RightControl,
 
         ShowMobileButtons = true,
@@ -455,15 +460,15 @@ local Templates = {
         TabTransitionTime = 0.22,
         TabSwipeOffset = 26,
         TabSwipeFrom = "bottom",
-        TabLayout = "Top", --// "Top" strip in the header (default), or "Side" column
-        SideTabsWidth = 180, --// matches the header search bar so the column lines up
+        TabLayout = "Side", --// "Side" column (default), or "Top" strip in the header
+        SideTabsWidth = 172,
         TabButtonsStyle = {
-            Gap = 0,
-            Padding = 0,
-            CornerRadius = 0,
-            Indicator = false,
-            IndicatorWidth = 2,
-            IndicatorHeight = 20,
+            Gap = 2,
+            Padding = 4,
+            CornerRadius = 6,
+            Indicator = true,
+            IndicatorWidth = 3,
+            IndicatorHeight = 18,
         },
     },
     Groupbox = {
@@ -3018,26 +3023,19 @@ function Library:MakeLine(Frame: GuiObject, Info)
 end
 
 function Library:AddOutline(Frame: GuiObject, Transparency: number?)
+    --// Flat tonal UI: keep subtle borderless-feel strokes for API compatibility (no bevel gradient / double border)
     local OutlineStroke = New("UIStroke", {
         Color = "OutlineColor",
         Thickness = 1,
-        Transparency = Transparency or 0.16,
+        Transparency = math.max(Transparency or 0.85, 0.85),
         ZIndex = 2,
         Parent = Frame,
     })
-    New("UIGradient", {
-        Color = ColorSequence.new({
-            ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-            ColorSequenceKeypoint.new(0.28, Color3.fromRGB(228, 230, 238)),
-            ColorSequenceKeypoint.new(1, Color3.fromRGB(178, 180, 190)),
-        }),
-        Rotation = 90,
-        Parent = OutlineStroke,
-    })
     local ShadowStroke = New("UIStroke", {
         Color = "DarkColor",
-        Thickness = 2,
-        Transparency = 0.72,
+        Thickness = 1,
+        Transparency = 1,
+        Enabled = false,
         ZIndex = 1,
         Parent = Frame,
     })
@@ -16756,62 +16754,64 @@ function Library:CreateWindow(WindowInfo)
                     Size = UDim2.fromScale(1, 0),
                     Parent = BoxHolder,
                 })
-                New("UIGradient", {
-                    Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(240, 241, 246)),
-                    Rotation = 90,
-                    Parent = GroupboxHolder,
-                })
                 GroupboxCorner = RegisterCorner(New("UICorner", {
-                    CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
+                    CornerRadius = UDim.new(0, 14),
                     Parent = GroupboxHolder,
                 }), false)
                 New("UIListLayout", {
                     Parent = GroupboxHolder,
                 })
-                Library:AddOutline(GroupboxHolder, 0.24)
 
                 GroupboxTop = New("Frame", {
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
-                    Size = UDim2.fromScale(1, 0),
+                    Size = UDim2.new(1, 0, 0, 40),
                     Parent = GroupboxHolder,
                 })
                 New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 9),
+                    PaddingBottom = UDim.new(0, 8),
                     PaddingLeft = UDim.new(0, 12),
-                    PaddingRight = UDim.new(0, 10),
-                    PaddingTop = UDim.new(0, 9),
+                    PaddingRight = UDim.new(0, 14),
+                    PaddingTop = UDim.new(0, 8),
                     Parent = GroupboxTop,
                 })
 
                 local BoxIcon = Library:GetCustomIcon(Info.IconName)
                 if BoxIcon then
-                    Library:CreateIcon(BoxIcon, {
+                    local IconBadge = New("Frame", {
                         AnchorPoint = Vector2.new(0, 0.5),
-                        ImageColor3 = BoxIcon.Custom and "WhiteColor" or "ModuleAccentColor",
-                        ImageTransparency = 0.1,
+                        BackgroundColor3 = "AccentColor",
+                        BackgroundTransparency = 0.81,
                         Position = UDim2.fromScale(0, 0.5),
-                        Size = UDim2.fromOffset(14, 14),
+                        Size = UDim2.fromOffset(24, 24),
                         Parent = GroupboxTop,
+                    })
+                    New("UICorner", {
+                        CornerRadius = UDim.new(0, 7),
+                        Parent = IconBadge,
+                    })
+                    Library:CreateIcon(BoxIcon, {
+                        AnchorPoint = Vector2.new(0.5, 0.5),
+                        ImageColor3 = BoxIcon.Custom and "WhiteColor" or "AccentColor",
+                        ImageTransparency = 0,
+                        Position = UDim2.fromScale(0.5, 0.5),
+                        Size = UDim2.fromOffset(14, 14),
+                        Parent = IconBadge,
                     })
                 end
 
                 local RightInset = if Info.DisableCollapsing ~= true then 20 else 0
-                local IconInset = BoxIcon and 22 or 0
+                local IconInset = BoxIcon and 34 or 0
                 local TextsFrame = New("Frame", {
+                    AnchorPoint = Vector2.new(0, 0.5),
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
-                    Position = UDim2.fromOffset(IconInset, 0),
+                    Position = UDim2.new(0, IconInset, 0.5, 0),
                     Size = UDim2.new(1, -RightInset - IconInset, 0, 0),
                     Parent = GroupboxTop,
                 })
                 New("UIListLayout", {
                     Padding = UDim.new(0, 2),
-                    Parent = TextsFrame,
-                })
-                New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 1),
-                    PaddingTop = UDim.new(0, 1),
                     Parent = TextsFrame,
                 })
 
@@ -16821,14 +16821,10 @@ function Library:CreateWindow(WindowInfo)
                     FontFace = "FontMedium",
                     Size = UDim2.fromScale(1, 0),
                     Text = Info.Name,
-                    TextSize = 13,
+                    TextSize = 14,
                     TextWrapped = true,
                     TextXAlignment = Enum.TextXAlignment.Left,
                     Parent = TextsFrame,
-                })
-                New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 1),
-                    Parent = GroupboxLabel,
                 })
 
                 GroupboxDescription = New("TextLabel", {
@@ -16872,7 +16868,7 @@ function Library:CreateWindow(WindowInfo)
                 })
                 Library.Registry[InnerRule].BackgroundColor3 = "InlineColor"
                 InnerRule.BackgroundColor3 = GetSchemeValue("InlineColor")
-                InnerRule.BackgroundTransparency = 0.35
+                InnerRule.BackgroundTransparency = 0.72
 
                 GroupboxContainer = New("ScrollingFrame", {
                     AutomaticCanvasSize = Enum.AutomaticSize.None,
@@ -16893,10 +16889,10 @@ function Library:CreateWindow(WindowInfo)
                     Parent = GroupboxContainer,
                 })
                 New("UIPadding", {
-                    PaddingBottom = UDim.new(0, 11),
-                    PaddingLeft = UDim.new(0, 12),
-                    PaddingRight = UDim.new(0, 12),
-                    PaddingTop = UDim.new(0, 10),
+                    PaddingBottom = UDim.new(0, 14),
+                    PaddingLeft = UDim.new(0, 14),
+                    PaddingRight = UDim.new(0, 14),
+                    PaddingTop = UDim.new(0, 4),
                     Parent = GroupboxContainer,
                 })
             end

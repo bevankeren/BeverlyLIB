@@ -72,7 +72,19 @@ local ThemeManager = {
     BuiltInThemes = {
         ["Default"] = {
             1,
-            { FontColor = "f0f1f5", MainColor = "141518", AccentColor = "e0e3eb", BackgroundColor = "0b0b0d", OutlineColor = "28292f", BackgroundImage = "" },
+            {
+                FontColor = "f2ece8",
+                MutedFontColor = "968a84",
+                MainColor = "1f1917",
+                SurfaceColor = "151110",
+                HoverColor = "29211e",
+                InlineColor = "332926",
+                ToggleOffColor = "1f1917",
+                AccentColor = "ff7a30",
+                BackgroundColor = "0e0b0a",
+                OutlineColor = "332926",
+                BackgroundImage = "",
+            },
         },
         ["BBot"] = {
             2,
