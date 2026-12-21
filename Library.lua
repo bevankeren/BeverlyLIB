@@ -287,16 +287,16 @@ local Library = {
     --// FontMedium and FontBold are derived from these when a theme omits them
     IsLightTheme = false,
     Scheme = {
-        BackgroundColor = Color3.fromRGB(13, 11, 12),
-        MainColor = Color3.fromRGB(30, 25, 28),
-        SurfaceColor = Color3.fromRGB(20, 17, 19),
-        HoverColor = Color3.fromRGB(39, 32, 36),
-        InlineColor = Color3.fromRGB(50, 41, 46),
-        ToggleOffColor = Color3.fromRGB(30, 25, 28),
+        BackgroundColor = Color3.fromRGB(20, 16, 17),
+        MainColor = Color3.fromRGB(38, 30, 33),
+        SurfaceColor = Color3.fromRGB(27, 21, 23),
+        HoverColor = Color3.fromRGB(48, 38, 42),
+        InlineColor = Color3.fromRGB(58, 46, 51),
+        ToggleOffColor = Color3.fromRGB(38, 30, 33),
         AccentColor = Color3.fromRGB(232, 121, 155),
-        OutlineColor = Color3.fromRGB(50, 41, 46),
-        FontColor = Color3.fromRGB(241, 236, 238),
-        MutedFontColor = Color3.fromRGB(147, 136, 141),
+        OutlineColor = Color3.fromRGB(58, 46, 51),
+        FontColor = Color3.fromRGB(245, 236, 238),
+        MutedFontColor = Color3.fromRGB(163, 146, 151),
         Font = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular),
 
         RedColor = Color3.fromRGB(242, 92, 108),
@@ -15252,8 +15252,8 @@ function Library:CreateWindow(WindowInfo)
         Entry.Button.AutomaticSize = if Side then Enum.AutomaticSize.None else Enum.AutomaticSize.X
         Entry.Button.Size = if Side then UDim2.new(1, 0, 0, TabBarHeight) else UDim2.fromOffset(0, TabBarHeight - 4)
         if Entry.Bar then
-            Entry.Bar.Visible = Side
-            Entry.Padding.PaddingLeft = UDim.new(0, if Side then 0 else 11)
+            Entry.Bar.Visible = false
+            Entry.Padding.PaddingLeft = UDim.new(0, if Side then 14 else 11)
         end
         if Entry.Refresh then
             Entry.Refresh()
@@ -15295,25 +15295,43 @@ function Library:CreateWindow(WindowInfo)
         BadgeLabel.Visible = not Side and typeof(WindowInfo.Badge) == "string" and WindowInfo.Badge ~= ""
         FolderButton.Parent = if Side then TopBar else RightWrapper
         local SideContentX = if SidebarShown then HeaderRightX else WindowPadding
+        local SideActivePill = SidebarPanel:FindFirstChild("SideActivePill")
+        if not SideActivePill then
+            SideActivePill = New("Frame", {
+                Name = "SideActivePill",
+                AnchorPoint = Vector2.new(0, 0.5),
+                BackgroundColor3 = "AccentColor",
+                BorderSizePixel = 0,
+                Position = UDim2.fromOffset(0, SideTop + 17),
+                Size = UDim2.fromOffset(3, 18),
+                Visible = false,
+                ZIndex = 6,
+                Parent = SidebarPanel,
+            })
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = SideActivePill })
+        end
+        SideActivePill.Visible = SidebarShown and (Library.ActiveTab ~= nil)
         if Side then
             CurrentTabLabel.AnchorPoint = Vector2.new(0, 0.5)
             CurrentTabLabel.Position = UDim2.fromOffset(SideContentX + 2, HeaderRowHeight / 2)
-            CurrentTabLabel.Size = UDim2.new(1, -SideContentX - 188, 0, 28)
+            CurrentTabLabel.Size = UDim2.new(1, -SideContentX - 152, 0, 28)
             CurrentTabLabel.TextSize = 16
             CurrentTabLabel.TextColor3 = GetSchemeValue("FontColor")
             SearchBox.AnchorPoint = Vector2.new(1, 0.5)
             SearchBox.Visible = not WindowInfo.DisableSearch
             SearchHint.Visible = false
             SearchPadding.PaddingRight = UDim.new(0, 8)
-            SearchBox.Position = UDim2.new(1, -WindowPadding - 36, 0, HeaderRowHeight / 2)
-            SearchBox.Size = UDim2.fromOffset(124, 30)
+            SearchBox.Position = UDim2.new(1, -WindowPadding, 0, HeaderRowHeight / 2)
+            SearchBox.Size = UDim2.fromOffset(128, 30)
             SearchBox.Parent = TopBar
+            MinimizeButton.Visible = false
         else
             local ButtonSize = if Library.IsMobile then 40 else 28
             FolderButton.Size = UDim2.fromOffset(ButtonSize, ButtonSize)
             CurrentTabLabel.AnchorPoint = Vector2.zero
             CurrentTabLabel.TextSize = 13
             SearchBox.AnchorPoint = Vector2.zero
+            MinimizeButton.Visible = true
         end
         FolderButton.Visible = (not Side) and (Library.QuickConfigProvider ~= nil)
         TabPicker.Visible = false
@@ -15428,7 +15446,7 @@ function Library:CreateWindow(WindowInfo)
     --// Provider needs RefreshConfigList(), Save(Name), Load(Name); SaveJSON() and RefreshConfigUI() are optional.
     function Window:SetQuickConfig(Provider: any)
         Library.QuickConfigProvider = Provider
-        FolderButton.Visible = WindowInfo.TabLayout == "Side" or Provider ~= nil
+        FolderButton.Visible = (WindowInfo.TabLayout ~= "Side") and (Provider ~= nil)
         CloseQuickConfig()
     end
 
@@ -17318,9 +17336,31 @@ function Library:CreateWindow(WindowInfo)
                 Transparency = 1,
             }):Play()
             if TabBar then
-                TweenService:Create(TabBar, Library.TweenInfo, {
-                    BackgroundTransparency = Selected and 0 or 1,
-                }):Play()
+                TabBar.Visible = false
+            end
+            if Selected and WindowInfo.TabLayout == "Side" and SidebarPanel then
+                local Pill = SidebarPanel:FindFirstChild("SideActivePill")
+                local AnchorBtn = if ParentTab and ParentTab.Button then ParentTab.Button else TabButton
+                if Pill and AnchorBtn then
+                    local function GlidePill()
+                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible) then return end
+                        local Scale = math.max(Library.DPIScale, 0.01)
+                        local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
+                        if TargetY > 40 and TargetY < (SidebarPanel.AbsoluteSize.Y / Scale) then
+                            Pill.BackgroundColor3 = GetSchemeValue("AccentColor")
+                            if not Pill.Visible then
+                                Pill.Position = UDim2.fromOffset(0, TargetY)
+                                Pill.Visible = true
+                            else
+                                TweenService:Create(Pill, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                    Position = UDim2.fromOffset(0, TargetY),
+                                }):Play()
+                            end
+                        end
+                    end
+                    GlidePill()
+                    task.defer(GlidePill)
+                end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextColor3 = if Selected then GetSchemeValue("FontColor") else GetSchemeValue("MutedFontColor"),
@@ -18065,9 +18105,31 @@ function Library:CreateWindow(WindowInfo)
                 Transparency = 1,
             }):Play()
             if TabBar then
-                TweenService:Create(TabBar, Library.TweenInfo, {
-                    BackgroundTransparency = Selected and 0 or 1,
-                }):Play()
+                TabBar.Visible = false
+            end
+            if Selected and WindowInfo.TabLayout == "Side" and SidebarPanel then
+                local Pill = SidebarPanel:FindFirstChild("SideActivePill")
+                local AnchorBtn = TabButton
+                if Pill and AnchorBtn then
+                    local function GlidePill()
+                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible) then return end
+                        local Scale = math.max(Library.DPIScale, 0.01)
+                        local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
+                        if TargetY > 40 and TargetY < (SidebarPanel.AbsoluteSize.Y / Scale) then
+                            Pill.BackgroundColor3 = GetSchemeValue("AccentColor")
+                            if not Pill.Visible then
+                                Pill.Position = UDim2.fromOffset(0, TargetY)
+                                Pill.Visible = true
+                            else
+                                TweenService:Create(Pill, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                    Position = UDim2.fromOffset(0, TargetY),
+                                }):Play()
+                            end
+                        end
+                    end
+                    GlidePill()
+                    task.defer(GlidePill)
+                end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Selected and 0 or 0.45,
@@ -18339,9 +18401,31 @@ function Library:CreateWindow(WindowInfo)
                 Transparency = 1,
             }):Play()
             if TabBar then
-                TweenService:Create(TabBar, Library.TweenInfo, {
-                    BackgroundTransparency = Selected and 0 or 1,
-                }):Play()
+                TabBar.Visible = false
+            end
+            if Selected and WindowInfo.TabLayout == "Side" and SidebarPanel then
+                local Pill = SidebarPanel:FindFirstChild("SideActivePill")
+                local AnchorBtn = TabButton
+                if Pill and AnchorBtn then
+                    local function GlidePill()
+                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible) then return end
+                        local Scale = math.max(Library.DPIScale, 0.01)
+                        local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
+                        if TargetY > 40 and TargetY < (SidebarPanel.AbsoluteSize.Y / Scale) then
+                            Pill.BackgroundColor3 = GetSchemeValue("AccentColor")
+                            if not Pill.Visible then
+                                Pill.Position = UDim2.fromOffset(0, TargetY)
+                                Pill.Visible = true
+                            else
+                                TweenService:Create(Pill, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                    Position = UDim2.fromOffset(0, TargetY),
+                                }):Play()
+                            end
+                        end
+                    end
+                    GlidePill()
+                    task.defer(GlidePill)
+                end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
                 TextTransparency = Selected and 0 or 0.45,
