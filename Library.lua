@@ -225,8 +225,8 @@ local Library = {
     PressTweenInfo = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     GlideTweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 
-    TabTransitionInfo = TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
-    TabSwipeOffset = 10,
+    TabTransitionInfo = TweenInfo.new(0.26, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out),
+    TabSwipeOffset = 14,
     TabSwipeFrom = "bottom",
 
     WindowAnimationInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -16048,7 +16048,7 @@ function Library:CreateWindow(WindowInfo)
                 Parent = TabContainer,
             })
             New("UIListLayout", {
-                Padding = UDim.new(0, 2),
+                Padding = UDim.new(0, 8),
                 Parent = TabLeft,
             })
             New("UIPadding", {
@@ -16086,7 +16086,7 @@ function Library:CreateWindow(WindowInfo)
                 Parent = TabContainer,
             })
             New("UIListLayout", {
-                Padding = UDim.new(0, 2),
+                Padding = UDim.new(0, 8),
                 Parent = TabRight,
             })
             New("UIPadding", {
@@ -17454,8 +17454,62 @@ function Library:CreateWindow(WindowInfo)
             end
         end
 
-        --// Adds a tab inside this one; its button sits in a strip above the content while this tab is open
+        --// Adds a tab inside this one. In Side mode (InlineSubTabs ~= false), cards stack directly
+        --// on the parent tab's 2-column scrollable canvas (no inner sub-tab bar / page switch needed).
         function Tab:AddSubTab(...)
+            local Info
+            if select("#", ...) == 1 and typeof(...) == "table" then
+                Info = table.clone((...))
+            else
+                Info = {
+                    Name = select(1, ...),
+                    Icon = select(2, ...),
+                    Description = select(3, ...),
+                    Order = select(4, ...),
+                }
+            end
+
+            if WindowInfo.TabLayout == "Side" and WindowInfo.InlineSubTabs ~= false then
+                local Proxy = {
+                    Name = Info.Name or Tab.Name,
+                    Description = Info.Description,
+                    ParentTab = Tab,
+                    Tab = Tab,
+                    Window = Window,
+                    Container = Tab.Container,
+                    Sides = Tab.Sides,
+                    Visible = true,
+                    Type = "Tab",
+                }
+                setmetatable(Proxy, { __index = Tab })
+                function Proxy:Show()
+                    Tab:Show()
+                end
+                function Proxy:Hide() end
+                function Proxy:SetVisible(Visible: boolean)
+                    Proxy.Visible = Visible ~= false
+                end
+                function Proxy:AddGroupbox(BoxInfo)
+                    return Tab:AddGroupbox(BoxInfo)
+                end
+                function Proxy:AddLeftGroupbox(Name, IconName, Visible, Collapsed, DisableCollapsing)
+                    return Tab:AddLeftGroupbox(Name, IconName, Visible, Collapsed, DisableCollapsing)
+                end
+                function Proxy:AddRightGroupbox(Name, IconName, Visible, Collapsed, DisableCollapsing)
+                    return Tab:AddRightGroupbox(Name, IconName, Visible, Collapsed, DisableCollapsing)
+                end
+                function Proxy:AddTabbox(BoxInfo)
+                    return Tab:AddTabbox(BoxInfo)
+                end
+                function Proxy:AddLeftTabbox(Name, IconName)
+                    return Tab:AddLeftTabbox(Name, IconName)
+                end
+                function Proxy:AddRightTabbox(Name, IconName)
+                    return Tab:AddRightTabbox(Name, IconName)
+                end
+                return Proxy
+            end
+
             if not Tab.SubTabStrip then
                 Tab.SubTabStrip = New("ScrollingFrame", {
                     AutomaticCanvasSize = Enum.AutomaticSize.X,
@@ -17491,19 +17545,7 @@ function Library:CreateWindow(WindowInfo)
                 })
             end
 
-            local Info
-            if select("#", ...) == 1 and typeof(...) == "table" then
-                Info = table.clone((...))
-            else
-                Info = {
-                    Name = select(1, ...),
-                    Icon = select(2, ...),
-                    Description = select(3, ...),
-                    Order = select(4, ...),
-                }
-            end
             Info.ParentTab = Tab
-
             local SubTab = Window:AddTab(Info)
             table.insert(Tab.SubTabs, SubTab)
 
@@ -19153,8 +19195,9 @@ function Library:CreateWindow(WindowInfo)
             CancelScaleTween()
 
             local RestScale = math.max(Library.DPIScale, 0.01)
-            local MiniScale = RestScale * 0.06
+            local MiniScale = RestScale * 0.04
             local IslandInst = Library.Island
+            local IslandScale = IslandInst and IslandInst:FindFirstChildOfClass("UIScale")
             local HasPill = (IslandInst ~= nil and IslandInst.Visible and ScreenGui ~= nil)
             local function PillTargetPos()
                 local W = MainFrame.Size.X.Offset
@@ -19163,20 +19206,40 @@ function Library:CreateWindow(WindowInfo)
                 local PillCenter = (IslandInst.AbsolutePosition + IslandInst.AbsoluteSize * 0.5) - ParentAbs
                 return UDim2.fromOffset(PillCenter.X - W * MiniScale * 0.5, PillCenter.Y - H * MiniScale * 0.5)
             end
+            local function PulsePill(PeakScale: number, Duration: number)
+                if not IslandScale then return end
+                TweenService:Create(IslandScale, TweenInfo.new(Duration * 0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+                    Scale = PeakScale,
+                }):Play()
+                task.delay(Duration * 0.45, function()
+                    if IslandScale and IslandScale.Parent then
+                        TweenService:Create(IslandScale, TweenInfo.new(Duration * 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                            Scale = 1.0,
+                        }):Play()
+                    end
+                end)
+            end
 
             if Library.Toggled then
                 ScreenGui.Enabled = true
+                MainFrame.ClipsDescendants = true
                 if HasPill then
                     MainFrame.Position = PillTargetPos()
                     MainScale.Scale = MiniScale
+                    PulsePill(0.92, 0.24)
                 else
-                    MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 8)
-                    MainScale.Scale = RestScale * 0.94
+                    MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 10)
+                    MainScale.Scale = RestScale * 0.92
                 end
                 MainFrame.Visible = true
-                local PopInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                local PopInfo = TweenInfo.new(0.38, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
                 TogglePosTween = TweenService:Create(MainFrame, PopInfo, { Position = OpenPosition })
                 ToggleScaleTween = TweenService:Create(MainScale, PopInfo, { Scale = RestScale })
+                TogglePosTween.Completed:Once(function()
+                    if ToggleAnimToken == MyToken and Library.Toggled then
+                        MainFrame.ClipsDescendants = false
+                    end
+                end)
                 TogglePosTween:Play()
                 ToggleScaleTween:Play()
             else
@@ -19184,15 +19247,18 @@ function Library:CreateWindow(WindowInfo)
                     OpenPosition = MainFrame.Position
                 end
                 if HasPill then
-                    local SuckInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+                    MainFrame.ClipsDescendants = true
+                    local SuckInfo = TweenInfo.new(0.28, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
                     TogglePosTween = TweenService:Create(MainFrame, SuckInfo, { Position = PillTargetPos() })
                     ToggleScaleTween = TweenService:Create(MainScale, SuckInfo, { Scale = MiniScale })
                     TogglePosTween.Completed:Once(function()
                         if ToggleAnimToken == MyToken and not Library.Toggled then
                             MainFrame.Visible = false
                             ScreenGui.Enabled = false
+                            MainFrame.ClipsDescendants = false
                             MainFrame.Position = OpenPosition
                             MainScale.Scale = RestScale
+                            PulsePill(1.09, 0.26)
                         end
                     end)
                     TogglePosTween:Play()
