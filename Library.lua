@@ -8184,6 +8184,74 @@ do
         return Button
     end
 
+    --// Minimal inline status pill row matching BigFroot ("Quest   [• off]" / "[• fighting...]")
+    function Funcs:AddStatusPill(LabelText: string, ValueText: string?, Active: boolean?)
+        if self.Destroyed then return nil end
+        local Row = New("Frame", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 22),
+            Parent = self.Container,
+        })
+        New("TextLabel", {
+            BackgroundTransparency = 1,
+            FontFace = "Font",
+            Size = UDim2.new(0.5, 0, 1, 0),
+            Text = tostring(LabelText or ""),
+            TextColor3 = "FontColor",
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Parent = Row,
+        })
+        local Pill = New("Frame", {
+            AnchorPoint = Vector2.new(1, 0.5),
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundColor3 = if Active then Color3.fromRGB(27, 59, 43) else "MainColor",
+            BorderSizePixel = 0,
+            Position = UDim2.fromScale(1, 0.5),
+            Size = UDim2.fromOffset(0, 20),
+            Parent = Row,
+        })
+        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Pill })
+        New("UIPadding", {
+            PaddingLeft = UDim.new(0, 8),
+            PaddingRight = UDim.new(0, 9),
+            Parent = Pill,
+        })
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 5),
+            Parent = Pill,
+        })
+        local Dot = New("Frame", {
+            BackgroundColor3 = if Active then Color3.fromRGB(74, 222, 128) else "MutedFontColor",
+            BorderSizePixel = 0,
+            Size = UDim2.fromOffset(5, 5),
+            Parent = Pill,
+        })
+        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Dot })
+        local Txt = New("TextLabel", {
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = "FontMedium",
+            Size = UDim2.fromScale(0, 1),
+            Text = tostring(ValueText or (if Active then "on" else "off")),
+            TextColor3 = if Active then Color3.fromRGB(74, 222, 128) else "MutedFontColor",
+            TextSize = 11,
+            Parent = Pill,
+        })
+        return {
+            Row = Row,
+            Set = function(_, NextText: string, IsActive: boolean?)
+                local On = IsActive == true
+                Txt.Text = tostring(NextText or (if On then "on" else "off"))
+                Pill.BackgroundColor3 = if On then Color3.fromRGB(27, 59, 43) else GetSchemeValue("MainColor")
+                Dot.BackgroundColor3 = if On then Color3.fromRGB(74, 222, 128) else GetSchemeValue("MutedFontColor")
+                Txt.TextColor3 = if On then Color3.fromRGB(74, 222, 128) else GetSchemeValue("MutedFontColor")
+            end,
+        }
+    end
+
     function Funcs:AddCheckbox(Idx, Info, RenderAsSwitch)
         if self.Destroyed then return nil end
 
@@ -8322,13 +8390,13 @@ do
         end
         local GleamBar = if RenderAsSwitch then New("Frame", {
             BackgroundColor3 = Color3.new(1, 1, 1),
-            BackgroundTransparency = 0.55,
+            BackgroundTransparency = 0.62,
             BorderSizePixel = 0,
             Position = UDim2.new(-0.7, 0, -0.2, 0),
             Rotation = 22,
-            Size = UDim2.new(0, 10, 1.4, 0),
+            Size = UDim2.new(0, 9, 1.4, 0),
             Visible = false,
-            ZIndex = 3,
+            ZIndex = 1,
             Parent = Checkbox,
         }) else nil
         if GleamBar then
@@ -8381,19 +8449,22 @@ do
                         Knob.Position = Target
                         Knob.BackgroundColor3 = KnobColor
                     else
-                        TweenService:Create(Knob, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                        --// Split slide (Quint Out, no overshoot) from color (fast linear sync) so knob never flashes or lags
+                        TweenService:Create(Knob, TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                             Position = Target,
+                        }):Play()
+                        TweenService:Create(Knob, TweenInfo.new(0.09, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
                             BackgroundColor3 = KnobColor,
                         }):Play()
                         if SwitchGlow then
                             if Toggle.Value then
                                 SwitchGlow.BackgroundColor3 = GetSchemeValue("AccentColor")
-                                SwitchGlow.BackgroundTransparency = 0.72
-                                TweenService:Create(SwitchGlow, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
-                                    BackgroundTransparency = 0.90,
+                                SwitchGlow.BackgroundTransparency = 0.78
+                                TweenService:Create(SwitchGlow, TweenInfo.new(0.35, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                    BackgroundTransparency = 0.91,
                                 }):Play()
                             else
-                                TweenService:Create(SwitchGlow, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                                TweenService:Create(SwitchGlow, TweenInfo.new(0.14, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
                                     BackgroundTransparency = 1,
                                 }):Play()
                             end
@@ -8401,7 +8472,7 @@ do
                         if GleamBar and Toggle.Value then
                             GleamBar.Position = UDim2.new(-0.7, 0, -0.2, 0)
                             GleamBar.Visible = true
-                            local gt = TweenService:Create(GleamBar, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                            local gt = TweenService:Create(GleamBar, TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                                 Position = UDim2.new(1.35, 0, -0.2, 0),
                             })
                             gt.Completed:Once(function()
@@ -8451,7 +8522,7 @@ do
             TweenService:Create(Label, Library.HoverTweenInfo, {
                 TextTransparency = if Toggle.Value then 0 elseif Hovering then HoverTextAlpha else RestTextAlpha,
             }):Play()
-            TweenService:Create(Checkbox, Library.HoverTweenInfo, {
+            TweenService:Create(Checkbox, TweenInfo.new(0.11, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
                 BackgroundColor3 = GetSchemeValue(Fill),
                 BackgroundTransparency = 0,
             }):Play()
