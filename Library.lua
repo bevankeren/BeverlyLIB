@@ -13158,7 +13158,7 @@ function Library:CreateWindow(WindowInfo)
     local StatusHeight = if WindowInfo.TabLayout ~= "Side" and WindowInfo.ScriptStatus ~= false then 28 else 0
     local BottomInset = if WindowInfo.TabLayout == "Side" then 10 else (FooterHeight + StatusHeight)
     local SearchWidth = math.max(120, tonumber(WindowInfo.SideTabsWidth) or 172) --// sidebar column width
-    local SidebarWidth = WindowPadding * 2 + SearchWidth
+    local SidebarWidth = SearchWidth
     local HeaderRightX = SidebarWidth + 12
     local ContentTop = if WindowInfo.TabLayout == "Side" then HeaderRowHeight + 6 else HeaderHeight + 8
     local RailWidth = if WindowInfo.IconRail == false then 0 elseif Library.IsMobile then 42 else 52
@@ -14913,16 +14913,29 @@ function Library:CreateWindow(WindowInfo)
                 end
             end)
 
-            local WindowResizeIcon = New("ImageLabel", {
-                ImageColor3 = "MutedFontColor",
-                ImageTransparency = 0.4,
-                Position = UDim2.fromOffset(2, 2),
-                Size = UDim2.new(1, -4, 1, -4),
+            --// Minimal two-line diagonal resize grip (replaces chunky double-arrow icon)
+            local GripLong = New("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = "MutedFontColor",
+                BackgroundTransparency = 0.55,
+                BorderSizePixel = 0,
+                Position = UDim2.new(0.5, 1, 0.5, 1),
+                Rotation = -45,
+                Size = UDim2.fromOffset(9, 1.5),
                 Parent = ResizeButton,
             })
-            if ResizeIcon then
-                Library:ApplyLucideIcon(WindowResizeIcon, ResizeIcon)
-            end
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = GripLong })
+            local GripShort = New("Frame", {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                BackgroundColor3 = "MutedFontColor",
+                BackgroundTransparency = 0.55,
+                BorderSizePixel = 0,
+                Position = UDim2.new(0.5, 3, 0.5, 3),
+                Rotation = -45,
+                Size = UDim2.fromOffset(5, 1.5),
+                Parent = ResizeButton,
+            })
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = GripShort })
         end
 
         Library.WindowContainer = Container
