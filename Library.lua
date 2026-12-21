@@ -13704,8 +13704,8 @@ function Library:CreateWindow(WindowInfo)
         local TitleIconBadge = nil
         if WindowInfo.Icon then
             TitleIconBadge = New("Frame", {
-                BackgroundColor3 = "AccentColor",
-                BackgroundTransparency = 0.80,
+                BackgroundColor3 = "MainColor",
+                BackgroundTransparency = 1,
                 BorderSizePixel = 0,
                 ClipsDescendants = true,
                 Size = UDim2.fromOffset(36, 36),
@@ -13715,9 +13715,11 @@ function Library:CreateWindow(WindowInfo)
             WindowIcon = Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
                 AnchorPoint = Vector2.new(0.5, 0.5),
                 Position = UDim2.fromScale(0.5, 0.5),
-                Size = UDim2.fromOffset(26, 26),
+                ScaleType = Enum.ScaleType.Crop,
+                Size = UDim2.fromScale(1, 1),
                 Parent = TitleIconBadge,
             })
+            New("UICorner", { CornerRadius = UDim.new(0, 9), Parent = WindowIcon })
         end
 
         --// Title with the version stacked underneath
