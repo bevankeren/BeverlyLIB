@@ -225,8 +225,8 @@ local Library = {
     PressTweenInfo = TweenInfo.new(0.08, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
     GlideTweenInfo = TweenInfo.new(0.28, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
 
-    TabTransitionInfo = TweenInfo.new(0.22, Enum.EasingStyle.Quad, Enum.EasingDirection.Out),
-    TabSwipeOffset = 26,
+    TabTransitionInfo = TweenInfo.new(0.20, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
+    TabSwipeOffset = 10,
     TabSwipeFrom = "bottom",
 
     WindowAnimationInfo = TweenInfo.new(0.3, Enum.EasingStyle.Quint, Enum.EasingDirection.Out),
@@ -242,11 +242,11 @@ local Library = {
     RotatingChevronTweenInfo = TweenInfo.new(0.3, Enum.EasingStyle.Back, Enum.EasingDirection.Out),
 
     Animations = {
-        ToggleWindow = false,
-        TabSwitch = false,
-        Groupbox = false,
-        Dropdown = false,
-        KeyPicker = false
+        ToggleWindow = true,
+        TabSwitch = true,
+        Groupbox = true,
+        Dropdown = true,
+        KeyPicker = true
     },
 
     --// States \\--
@@ -449,12 +449,12 @@ local Templates = {
 
         --// Animations \\--
         Animations = {
-            ToggleWindow = false,
-            TabSwitch = false,
-            Groupbox = false,
+            ToggleWindow = true,
+            TabSwitch = true,
+            Groupbox = true,
             Dropdown = true,
-            KeyPicker = false,
-            ScriptPulse = true,
+            KeyPicker = true,
+            ScriptPulse = false,
         },
 
         TabTransitionTime = 0.22,
@@ -8256,6 +8256,7 @@ do
         local Checkbox = New("Frame", {
             AnchorPoint = Vector2.new(if RenderAsSwitch then 1 else 0, 0.5),
             BackgroundColor3 = "ToggleOffColor",
+            ClipsDescendants = RenderAsSwitch,
             Position = if RenderAsSwitch then UDim2.new(1, -4, 0.5, 0) else UDim2.new(0, 4, 0.5, 0),
             Size = if RenderAsSwitch then UDim2.fromOffset(30, 18) else UDim2.fromOffset(15, 15),
             Parent = Button,
@@ -8299,10 +8300,46 @@ do
             BorderSizePixel = 0,
             Position = UDim2.new(0, 2, 0.5, 0),
             Size = UDim2.fromOffset(14, 14),
+            ZIndex = 2,
             Parent = Checkbox,
         }) else nil
         if Knob then
             New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Knob })
+        end
+        --// Subtle gleam sheen sweep & soft accent glow ring for crisp toggle feedback
+        local SwitchGlow = if RenderAsSwitch then New("Frame", {
+            AnchorPoint = Vector2.new(1, 0.5),
+            BackgroundColor3 = "AccentColor",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            Position = UDim2.new(1, -1, 0.5, 0),
+            Size = UDim2.fromOffset(36, 24),
+            ZIndex = 0,
+            Parent = Button,
+        }) else nil
+        if SwitchGlow then
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = SwitchGlow })
+        end
+        local GleamBar = if RenderAsSwitch then New("Frame", {
+            BackgroundColor3 = Color3.new(1, 1, 1),
+            BackgroundTransparency = 0.55,
+            BorderSizePixel = 0,
+            Position = UDim2.new(-0.7, 0, -0.2, 0),
+            Rotation = 22,
+            Size = UDim2.new(0, 10, 1.4, 0),
+            Visible = false,
+            ZIndex = 3,
+            Parent = Checkbox,
+        }) else nil
+        if GleamBar then
+            New("UIGradient", {
+                Transparency = NumberSequence.new({
+                    NumberSequenceKeypoint.new(0, 1),
+                    NumberSequenceKeypoint.new(0.5, 0.2),
+                    NumberSequenceKeypoint.new(1, 1),
+                }),
+                Parent = GleamBar,
+            })
         end
         local PreviousKnobValue
 
@@ -8344,14 +8381,42 @@ do
                         Knob.Position = Target
                         Knob.BackgroundColor3 = KnobColor
                     else
-                        TweenService:Create(Knob, Library.HoverTweenInfo, {
+                        TweenService:Create(Knob, TweenInfo.new(0.24, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
                             Position = Target,
                             BackgroundColor3 = KnobColor,
                         }):Play()
+                        if SwitchGlow then
+                            if Toggle.Value then
+                                SwitchGlow.BackgroundColor3 = GetSchemeValue("AccentColor")
+                                SwitchGlow.BackgroundTransparency = 0.72
+                                TweenService:Create(SwitchGlow, TweenInfo.new(0.45, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                    BackgroundTransparency = 0.90,
+                                }):Play()
+                            else
+                                TweenService:Create(SwitchGlow, TweenInfo.new(0.20, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+                                    BackgroundTransparency = 1,
+                                }):Play()
+                            end
+                        end
+                        if GleamBar and Toggle.Value then
+                            GleamBar.Position = UDim2.new(-0.7, 0, -0.2, 0)
+                            GleamBar.Visible = true
+                            local gt = TweenService:Create(GleamBar, TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                Position = UDim2.new(1.35, 0, -0.2, 0),
+                            })
+                            gt.Completed:Once(function()
+                                if GleamBar then GleamBar.Visible = false end
+                            end)
+                            gt:Play()
+                        end
                     end
                     PreviousKnobValue = Toggle.Value
                 else
                     Knob.BackgroundColor3 = KnobColor
+                    if SwitchGlow then
+                        SwitchGlow.BackgroundColor3 = GetSchemeValue("AccentColor")
+                        SwitchGlow.BackgroundTransparency = if Toggle.Value and not Toggle.Disabled then 0.90 else 1
+                    end
                 end
             end
 
@@ -19224,22 +19289,19 @@ function Library:CreateWindow(WindowInfo)
     --// quiet "island" pill at the top of the screen. The island always stays clickable, so there's always a way back
     --// (on PC the floating toggle button is hidden by default, which used to leave nothing to reopen with).
     do
-        local IslandGlide = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
-        local IslandFade = TweenInfo.new(0.15, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
-        local IslandOut = TweenInfo.new(0.18, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
-
-        local RestHeight, HoverHeight = 36, 40
-        local HoverPad = 18
-        local SeedSize = UDim2.fromOffset(90, 28)
+        local IslandGlide = TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+        local IslandFade = TweenInfo.new(0.16, Enum.EasingStyle.Sine, Enum.EasingDirection.Out)
+        local IslandOut = TweenInfo.new(0.15, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
 
         local Island = New("TextButton", {
             AnchorPoint = Vector2.new(0.5, 0),
             AutoButtonColor = false,
+            AutomaticSize = Enum.AutomaticSize.X,
             BackgroundColor3 = "BackgroundColor",
             BackgroundTransparency = 1,
-            ClipsDescendants = true,
-            Position = UDim2.new(0.5, 0, 0, 12),
-            Size = SeedSize,
+            ClipsDescendants = false,
+            Position = UDim2.new(0.5, 0, 0, 10),
+            Size = UDim2.fromOffset(0, 30),
             Text = "",
             Visible = false,
             ZIndex = 50,
@@ -19249,115 +19311,179 @@ function Library:CreateWindow(WindowInfo)
             CornerRadius = UDim.new(1, 0),
             Parent = Island,
         })
-        local IslandStroke = New("UIStroke", {
-            ApplyStrokeMode = Enum.ApplyStrokeMode.Border,
-            Color = "OutlineColor",
-            Transparency = 1,
+        New("UIPadding", {
+            PaddingLeft = UDim.new(0, 5),
+            PaddingRight = UDim.new(0, 12),
             Parent = Island,
         })
-        table.insert(Library.Scales, New("UIScale", { Parent = Island }))
+        New("UIListLayout", {
+            FillDirection = Enum.FillDirection.Horizontal,
+            HorizontalAlignment = Enum.HorizontalAlignment.Left,
+            VerticalAlignment = Enum.VerticalAlignment.Center,
+            Padding = UDim.new(0, 8),
+            SortOrder = Enum.SortOrder.LayoutOrder,
+            Parent = Island,
+        })
+        local IslandPopScale = New("UIScale", { Scale = 1, Parent = Island })
+        table.insert(Library.Scales, IslandPopScale)
 
-        local IslandDot = New("Frame", {
-            AnchorPoint = Vector2.new(0, 0.5),
+        --// 20x20 circular brand badge matching 1:1 pill spec
+        local IslandBadge = New("Frame", {
             BackgroundColor3 = "AccentColor",
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
-            Position = UDim2.new(0, 14, 0.5, 0),
-            Size = UDim2.fromOffset(6, 6),
+            LayoutOrder = 1,
+            Size = UDim2.fromOffset(20, 20),
+            ZIndex = 51,
+            Parent = Island,
+        })
+        New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = IslandBadge })
+        local IslandIcon = if WindowInfo.Icon then Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
+            AnchorPoint = Vector2.new(0.5, 0.5),
+            ImageTransparency = 1,
+            Position = UDim2.fromScale(0.5, 0.5),
+            Size = UDim2.fromScale(1, 1),
+            ZIndex = 52,
+            Parent = IslandBadge,
+        }) else nil
+        if IslandIcon then
+            New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = IslandIcon })
+        end
+
+        local IslandTitle = New("TextLabel", {
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = "FontBold",
+            LayoutOrder = 2,
+            Size = UDim2.fromOffset(0, 20),
+            Text = WindowInfo.Title or "",
+            TextColor3 = "FontColor",
+            TextSize = 12,
+            TextTransparency = 1,
+            ZIndex = 51,
+            Parent = Island,
+        })
+
+        local IslandDot = New("Frame", {
+            BackgroundColor3 = "AccentColor",
+            BackgroundTransparency = 1,
+            BorderSizePixel = 0,
+            LayoutOrder = 3,
+            Size = UDim2.fromOffset(4, 4),
             ZIndex = 52,
             Parent = Island,
         })
         New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = IslandDot })
 
-        local function MakeIslandLabel(Text: string, Color: string)
-            return New("TextLabel", {
-                AnchorPoint = Vector2.new(0.5, 0.5),
-                BackgroundTransparency = 1,
-                FontFace = "FontMedium",
-                Position = UDim2.new(0.5, 6, 0.5, 0),
-                Size = UDim2.new(1, -36, 1, 0),
-                Text = Text,
-                TextColor3 = Color,
-                TextSize = 13,
-                TextTransparency = 1,
-                TextTruncate = Enum.TextTruncate.AtEnd,
-                ZIndex = 51,
-                Parent = Island,
-            })
-        end
-        local IslandTitle = MakeIslandLabel(WindowInfo.Title or "", "FontColor")
-        local IslandHint = MakeIslandLabel(if Library.IsMobile then "Tap to restore" else "Click to restore", "MutedFontColor")
-        IslandHint.Position = UDim2.new(0.5, 6, 0.5, 14)
+        local IslandPing = New("TextLabel", {
+            AutomaticSize = Enum.AutomaticSize.X,
+            BackgroundTransparency = 1,
+            FontFace = "Font",
+            LayoutOrder = 4,
+            Size = UDim2.fromOffset(0, 20),
+            Text = "-- ms",
+            TextColor3 = "MutedFontColor",
+            TextSize = 12,
+            TextTransparency = 1,
+            ZIndex = 51,
+            Parent = Island,
+        })
 
         local Minimized = false
         local Hovering = false
+        local BreatheTween = nil
 
-        local function TargetSize()
-            local TitleWidth = TextService:GetTextSize(IslandTitle.Text, 13, Enum.Font.GothamMedium, Vector2.new(1000, 100)).X
-            local Width = math.clamp(TitleWidth + 62, 152, 320)
-            if Hovering then
-                return UDim2.fromOffset(Width + HoverPad, HoverHeight)
+        local function ReadPingMs(): string
+            local Ok, Ms = pcall(function()
+                local StatsSvc = game:GetService("Stats")
+                local Item = StatsSvc.Network.ServerStatsItem["Data Ping"]
+                return math.floor(tonumber(Item:GetValue()) + 0.5)
+            end)
+            if Ok and Ms and Ms >= 0 and Ms < 9999 then
+                return tostring(Ms) .. " ms"
             end
-            return UDim2.fromOffset(Width, RestHeight)
-        end
-
-        local function RefreshIsland()
-            TweenService:Create(Island, IslandGlide, { Size = TargetSize() }):Play()
-            TweenService:Create(IslandStroke, IslandFade, { Transparency = if Hovering then 0.08 else 0.25 }):Play()
-            TweenService:Create(IslandDot, IslandFade, { BackgroundTransparency = 0 }):Play()
-            TweenService:Create(IslandTitle, IslandFade, {
-                Position = UDim2.new(0.5, 6, 0.5, if Hovering then -14 else 0),
-                TextTransparency = if Hovering then 1 else 0,
-            }):Play()
-            TweenService:Create(IslandHint, IslandFade, {
-                Position = UDim2.new(0.5, 6, 0.5, if Hovering then 0 else 14),
-                TextTransparency = if Hovering then 0 else 1,
-            }):Play()
+            return "-- ms"
         end
 
         local function SetIslandTitle(State)
-            local Title = WindowInfo.Title or ""
-            local Text = if StatusHeight > 0 then Title .. "  ·  " .. State else Title
-            IslandDot.BackgroundColor3 = if State == "Running"
-                then GetModuleAccent()
-                elseif State == "Error" then Library.Scheme.RedColor
-                else GetSchemeValue("MutedFontColor")
-            if IslandTitle.Text == Text then
-                return
-            end
-            IslandTitle.Text = Text
-            if Island.Visible and Minimized then
-                RefreshIsland()
-            end
+            IslandDot.BackgroundColor3 = if State == "Error"
+                then Library.Scheme.RedColor
+                else GetSchemeValue("AccentColor")
+            IslandTitle.Text = WindowInfo.Title or ""
         end
         RenderIslandStatus = SetIslandTitle
 
+        local function StartBreathing()
+            if BreatheTween then
+                pcall(function() BreatheTween:Cancel() end)
+                BreatheTween = nil
+            end
+            IslandDot.BackgroundTransparency = 0.15
+            BreatheTween = TweenService:Create(
+                IslandDot,
+                TweenInfo.new(1.1, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut, -1, true),
+                { BackgroundTransparency = 0.72 }
+            )
+            BreatheTween:Play()
+        end
+
+        local function StopBreathing()
+            if BreatheTween then
+                pcall(function() BreatheTween:Cancel() end)
+                BreatheTween = nil
+            end
+        end
+
+        local function RefreshIsland()
+            TweenService:Create(IslandPopScale, IslandGlide, { Scale = if Hovering then 1.05 else 1.0 }):Play()
+            TweenService:Create(Island, IslandFade, {
+                BackgroundColor3 = if Hovering then GetSchemeValue("HoverColor") else GetSchemeValue("BackgroundColor"),
+                BackgroundTransparency = 0.04,
+            }):Play()
+        end
+
+        task.spawn(function()
+            while not Library.Unloaded do
+                if Minimized and Island.Visible then
+                    IslandPing.Text = ReadPingMs()
+                end
+                task.wait(1)
+            end
+        end)
+
         local function ShowIsland()
             SetIslandTitle(ScriptStatus.Get().State)
-            Island.Size = SeedSize
+            IslandPing.Text = ReadPingMs()
             Island.BackgroundTransparency = 1
-            IslandStroke.Transparency = 1
-            IslandDot.BackgroundTransparency = 1
+            IslandBadge.BackgroundTransparency = 1
+            if IslandIcon then SetIconProperties(IslandIcon, { ImageTransparency = 1 }) end
             IslandTitle.TextTransparency = 1
-            IslandHint.TextTransparency = 1
+            IslandDot.BackgroundTransparency = 1
+            IslandPing.TextTransparency = 1
+            IslandPopScale.Scale = 0.88
             Island.Visible = true
 
-            TweenService:Create(Island, IslandGlide, { BackgroundTransparency = 0 }):Play()
-            RefreshIsland()
+            TweenService:Create(IslandPopScale, IslandGlide, { Scale = 1.0 }):Play()
+            TweenService:Create(Island, IslandFade, { BackgroundTransparency = 0.04 }):Play()
+            TweenService:Create(IslandBadge, IslandFade, { BackgroundTransparency = if IslandIcon then 1 else 0 }):Play()
+            if IslandIcon then TweenIcon(IslandIcon, { ImageTransparency = 0 }) end
+            TweenService:Create(IslandTitle, IslandFade, { TextTransparency = 0 }):Play()
+            TweenService:Create(IslandPing, IslandFade, { TextTransparency = 0 }):Play()
+            StartBreathing()
         end
 
         local function HideIsland()
             if not Island.Visible then
                 return
             end
+            StopBreathing()
             TweenService:Create(IslandTitle, IslandOut, { TextTransparency = 1 }):Play()
-            TweenService:Create(IslandHint, IslandOut, { TextTransparency = 1 }):Play()
+            TweenService:Create(IslandPing, IslandOut, { TextTransparency = 1 }):Play()
             TweenService:Create(IslandDot, IslandOut, { BackgroundTransparency = 1 }):Play()
-            TweenService:Create(IslandStroke, IslandOut, { Transparency = 1 }):Play()
-            local Tween = TweenService:Create(Island, IslandOut, {
-                BackgroundTransparency = 1,
-                Size = SeedSize,
-            })
+            TweenService:Create(IslandBadge, IslandOut, { BackgroundTransparency = 1 }):Play()
+            if IslandIcon then TweenIcon(IslandIcon, { ImageTransparency = 1 }) end
+            TweenService:Create(IslandPopScale, IslandOut, { Scale = 0.90 }):Play()
+            local Tween = TweenService:Create(Island, IslandOut, { BackgroundTransparency = 1 })
             Tween.Completed:Once(function()
                 if not Minimized then
                     Island.Visible = false
@@ -19431,6 +19557,225 @@ function Library:CreateWindow(WindowInfo)
         end)
 
         Library.Island = Island
+    end
+
+    --// Built-in BigFroot-style Home tab template (changelog + 3-col KPI tiles + account)
+    function Window:AddHomeTemplate(Info)
+        Info = typeof(Info) == "table" and Info or {}
+        local HomeTab = Window:AddTab({
+            Name = Info.Name or "Home",
+            Icon = Info.Icon or "home",
+            Order = Info.Order or 1,
+        })
+        local StartTime = os.clock()
+        local GbNews = HomeTab:AddGroupbox({ Side = 1, Name = Info.ChangelogTitle or "Announcements", IconName = "bell" })
+        local GbStatus = HomeTab:AddGroupbox({ Side = 2, Name = "Status", IconName = "clock" })
+        local GbStats = if Info.Stats ~= false then HomeTab:AddGroupbox({ Side = 2, Name = "Stats", IconName = "bar-chart-2" }) else nil
+        local GbAccount = HomeTab:AddGroupbox({ Side = 2, Name = "Account", IconName = "key" })
+
+        local VerText = tostring(Info.Version or WindowInfo.Version or "v1.0")
+        GbNews:AddLabel("<b>" .. VerText .. "</b>")
+        if Info.Date then
+            GbNews:AddLabel("<font color='#" .. GetSchemeValue("MutedFontColor"):ToHex() .. "'>" .. tostring(Info.Date) .. "</font>")
+        end
+        if typeof(Info.Changes) == "table" and #Info.Changes > 0 then
+            local Lines = {}
+            for _, Entry in ipairs(Info.Changes) do
+                table.insert(Lines, "+ " .. tostring(Entry))
+            end
+            GbNews:AddLabel(table.concat(Lines, "\n"), true)
+        end
+
+        local function MakeTileGrid(ParentBox, Count: number)
+            local GridFrame = New("Frame", {
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                Size = UDim2.fromScale(1, 0),
+                Parent = ParentBox.Container,
+            })
+            New("UIGridLayout", {
+                CellPadding = UDim2.fromOffset(6, 6),
+                CellSize = UDim2.new(1 / 3, -4, 0, 50),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Parent = GridFrame,
+            })
+            local Tiles = {}
+            for i = 1, Count do
+                local Tile = New("Frame", {
+                    BackgroundColor3 = "MainColor",
+                    BorderSizePixel = 0,
+                    LayoutOrder = i,
+                    Parent = GridFrame,
+                })
+                New("UICorner", { CornerRadius = UDim.new(0, 8), Parent = Tile })
+                local Val = New("TextLabel", {
+                    BackgroundTransparency = 1,
+                    FontFace = "FontBold",
+                    Position = UDim2.fromOffset(9, 8),
+                    Size = UDim2.new(1, -18, 0, 18),
+                    Text = "-",
+                    TextColor3 = "FontColor",
+                    TextSize = 14,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Parent = Tile,
+                })
+                local Sub = New("TextLabel", {
+                    BackgroundTransparency = 1,
+                    FontFace = "Font",
+                    Position = UDim2.fromOffset(9, 28),
+                    Size = UDim2.new(1, -18, 0, 14),
+                    Text = "",
+                    TextColor3 = "MutedFontColor",
+                    TextSize = 11,
+                    TextTruncate = Enum.TextTruncate.AtEnd,
+                    TextXAlignment = Enum.TextXAlignment.Left,
+                    Parent = Tile,
+                })
+                Tiles[i] = { Frame = Tile, Value = Val, Label = Sub }
+            end
+            return GridFrame, Tiles
+        end
+
+        local _, StatusTiles = MakeTileGrid(GbStatus, 6)
+        local StatusNames = { "session", "features on", "fps", "ping", "players", "edition" }
+        for i, n in ipairs(StatusNames) do
+            StatusTiles[i].Label.Text = n
+        end
+        StatusTiles[6].Value.Text = tostring(Info.Edition or WindowInfo.Badge or "Free")
+
+        local StatTiles = nil
+        if GbStats then
+            local _, ST = MakeTileGrid(GbStats, 6)
+            StatTiles = ST
+            for _, t in ipairs(StatTiles) do
+                t.Frame.Visible = false
+            end
+        end
+
+        local AccRow = New("Frame", {
+            BackgroundTransparency = 1,
+            Size = UDim2.new(1, 0, 0, 22),
+            Parent = GbAccount.Container,
+        })
+        New("TextLabel", {
+            BackgroundTransparency = 1,
+            FontFace = "Font",
+            Size = UDim2.new(0.5, 0, 1, 0),
+            Text = "Status",
+            TextColor3 = "MutedFontColor",
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Left,
+            Parent = AccRow,
+        })
+        local AccVal = New("TextLabel", {
+            BackgroundTransparency = 1,
+            FontFace = "FontMedium",
+            Position = UDim2.fromScale(0.5, 0),
+            Size = UDim2.new(0.5, 0, 1, 0),
+            Text = tostring(Info.Edition or WindowInfo.Badge or "Active"),
+            TextColor3 = "FontColor",
+            TextSize = 13,
+            TextXAlignment = Enum.TextXAlignment.Right,
+            Parent = AccRow,
+        })
+        if typeof(Info.AccountButton) == "table" and Info.AccountButton.Text then
+            GbAccount:AddButton(Info.AccountButton)
+        end
+
+        local FpsAvg = 60
+        Library:GiveSignal(RunService.RenderStepped:Connect(function(dt)
+            if dt > 0.001 then
+                FpsAvg = FpsAvg * 0.92 + (1 / dt) * 0.08
+            end
+        end))
+
+        local function UpdateStatusTiles()
+            local Elapsed = math.floor(os.clock() - StartTime)
+            local M, S = math.floor(Elapsed / 60), Elapsed % 60
+            StatusTiles[1].Value.Text = if M >= 60
+                then string.format("%dh %dm", math.floor(M / 60), M % 60)
+                else string.format("%dm %ds", M, S)
+            local OnCount = 0
+            for _, t in pairs(Library.Toggles) do
+                if typeof(t) == "table" and t.Value == true then OnCount += 1 end
+            end
+            StatusTiles[2].Value.Text = tostring(OnCount)
+            StatusTiles[3].Value.Text = tostring(math.floor(FpsAvg + 0.5))
+            local OkP, PingMs = pcall(function()
+                return math.floor(tonumber(game:GetService("Stats").Network.ServerStatsItem["Data Ping"]:GetValue()) + 0.5)
+            end)
+            StatusTiles[4].Value.Text = if OkP and PingMs then (tostring(PingMs) .. " ms") else "--"
+            StatusTiles[5].Value.Text = tostring(#Players:GetPlayers()) .. " / " .. tostring(Players.MaxPlayers)
+        end
+
+        task.spawn(function()
+            while not Library.Unloaded do
+                pcall(UpdateStatusTiles)
+                task.wait(1)
+            end
+        end)
+
+        local Handle = {
+            Tab = HomeTab,
+            AccountValue = AccVal,
+            SetStats = function(_, Items)
+                if not StatTiles or typeof(Items) ~= "table" then return end
+                for i, Tile in ipairs(StatTiles) do
+                    local Entry = Items[i]
+                    if typeof(Entry) == "table" then
+                        Tile.Frame.Visible = true
+                        Tile.Value.Text = tostring(Entry.Value or "-")
+                        Tile.Label.Text = tostring(Entry.Label or "")
+                    else
+                        Tile.Frame.Visible = false
+                    end
+                end
+            end,
+        }
+        return Handle
+    end
+
+    --// Built-in clean Settings tab template (no cluttered descriptions)
+    function Window:AddSettingsTemplate(Info)
+        Info = typeof(Info) == "table" and Info or {}
+        local SettingsTab = Window:AddTab({
+            Name = Info.Name or "Settings",
+            Icon = Info.Icon or "settings",
+            Order = Info.Order or 999,
+        })
+        local GbMenu = SettingsTab:AddGroupbox({ Side = 1, Name = "Menu", IconName = "sliders-horizontal" })
+        local GbTheme = SettingsTab:AddGroupbox({ Side = 2, Name = "Theme & Configs", IconName = "palette" })
+
+        GbMenu:AddLabel("Menu Keybind"):AddKeyPicker("MenuKeybind", {
+            Default = Info.Keybind or "RightShift",
+            NoUI = true,
+            Text = "Menu Keybind",
+        })
+        if Library.Options and Library.Options.MenuKeybind then
+            Library.ToggleKeybind = Library.Options.MenuKeybind
+        end
+        if typeof(Info.ExtraMenuFn) == "function" then
+            Info.ExtraMenuFn(GbMenu)
+        end
+        GbMenu:AddButton({
+            Text = "Unload",
+            Risky = true,
+            Func = function()
+                if typeof(Info.OnUnload) == "function" then
+                    Info.OnUnload()
+                else
+                    Library:Unload()
+                end
+            end,
+        })
+        if Info.ThemeManager and typeof(Info.ThemeManager.ApplyToGroupbox) == "function" then
+            Info.ThemeManager:ApplyToGroupbox(GbTheme)
+        end
+        if Info.SaveManager and typeof(Info.SaveManager.BuildConfigSection) == "function" then
+            Info.SaveManager:BuildConfigSection(SettingsTab)
+        end
+        return SettingsTab, GbMenu, GbTheme
     end
 
     --// Execution \\--
