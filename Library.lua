@@ -15340,6 +15340,11 @@ function Library:CreateWindow(WindowInfo)
         if Entry.Sub then
             return
         end
+        if Entry.Button and Entry.Button.Parent and Entry.Button.Parent.Name == "SideChildHolder" then
+            Entry.Button.AutomaticSize = Enum.AutomaticSize.None
+            Entry.Button.Size = UDim2.new(1, 0, 0, 28)
+            return
+        end
 
         local Side = WindowInfo.TabLayout == "Side"
         Entry.Button.AutomaticSize = if Side then Enum.AutomaticSize.None else Enum.AutomaticSize.X
@@ -15404,6 +15409,34 @@ function Library:CreateWindow(WindowInfo)
             New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = SideActivePill })
         end
         SideActivePill.Visible = SidebarShown and (Library.ActiveTab ~= nil)
+        if Tabs and not Tabs:GetAttribute("SidePillBound") then
+            Tabs:SetAttribute("SidePillBound", true)
+            local function SnapActiveSidePill()
+                if WindowInfo.TabLayout ~= "Side" or not SidebarPanel.Visible then
+                    SideActivePill.Visible = false
+                    return
+                end
+                local Act = Library.ActiveTab
+                local AnchorBtn = Act and Act.Button or nil
+                if not (SideActivePill.Parent and AnchorBtn and AnchorBtn.Parent) then
+                    SideActivePill.Visible = false
+                    return
+                end
+                local Scale = math.max(Library.DPIScale, 0.01)
+                local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
+                local TabsTop = (Tabs.AbsolutePosition.Y - SidebarPanel.AbsolutePosition.Y) / Scale
+                local TabsBot = TabsTop + (Tabs.AbsoluteSize.Y / Scale)
+                if TargetY >= (TabsTop - 2) and TargetY <= (TabsBot + 2) then
+                    SideActivePill.BackgroundColor3 = GetSchemeValue("AccentColor")
+                    SideActivePill.Position = UDim2.fromOffset(0, TargetY)
+                    SideActivePill.Visible = true
+                else
+                    SideActivePill.Visible = false
+                end
+            end
+            Tabs:GetPropertyChangedSignal("CanvasPosition"):Connect(SnapActiveSidePill)
+            Tabs:GetPropertyChangedSignal("AbsoluteCanvasSize"):Connect(SnapActiveSidePill)
+        end
         if Side then
             CurrentTabLabel.AnchorPoint = Vector2.new(0, 0.5)
             CurrentTabLabel.Position = UDim2.fromOffset(SideContentX + 2, 26)
@@ -17431,8 +17464,24 @@ function Library:CreateWindow(WindowInfo)
                 if not Holder then return end
                 OwnerTab.SideAnimToken = (OwnerTab.SideAnimToken or 0) + 1
                 local MyTok = OwnerTab.SideAnimToken
-                local Count = OwnerTab.SideChildren and #OwnerTab.SideChildren or 0
-                local TargetH = if Show then (Count * 29 + 4) else 0
+                local TargetH = 0
+                if Show then
+                    local Layout = Holder:FindFirstChildOfClass("UIListLayout")
+                    local Pad = Holder:FindFirstChildOfClass("UIPadding")
+                    local PTop = Pad and Pad.PaddingTop.Offset or 0
+                    local PBot = Pad and Pad.PaddingBottom.Offset or 0
+                    local Gap = Layout and Layout.Padding.Offset or 0
+                    local N = 0
+                    for _, Ch in ipairs(Holder:GetChildren()) do
+                        if Ch:IsA("GuiObject") then
+                            N += 1
+                            local H = Ch.Size.Y.Offset
+                            TargetH += (if H > 0 then H else 28)
+                        end
+                    end
+                    if N > 1 then TargetH += Gap * (N - 1) end
+                    TargetH += PTop + PBot
+                end
                 Holder.AutomaticSize = Enum.AutomaticSize.None
                 Holder.ClipsDescendants = true
                 if Show then
@@ -17506,6 +17555,8 @@ function Library:CreateWindow(WindowInfo)
                                     Position = UDim2.fromOffset(0, TargetY),
                                 }):Play()
                             end
+                        else
+                            Pill.Visible = false
                         end
                     end
                     GlidePill()
@@ -17702,6 +17753,7 @@ function Library:CreateWindow(WindowInfo)
                 Tab.SideChildren = {}
                 local ParentList = TabButton.Parent
                 local ChildHolder = New("Frame", {
+                    Name = "SideChildHolder",
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
                     ClipsDescendants = true,
@@ -18365,8 +18417,24 @@ function Library:CreateWindow(WindowInfo)
                 if not Holder then return end
                 OwnerTab.SideAnimToken = (OwnerTab.SideAnimToken or 0) + 1
                 local MyTok = OwnerTab.SideAnimToken
-                local Count = OwnerTab.SideChildren and #OwnerTab.SideChildren or 0
-                local TargetH = if Show then (Count * 29 + 4) else 0
+                local TargetH = 0
+                if Show then
+                    local Layout = Holder:FindFirstChildOfClass("UIListLayout")
+                    local Pad = Holder:FindFirstChildOfClass("UIPadding")
+                    local PTop = Pad and Pad.PaddingTop.Offset or 0
+                    local PBot = Pad and Pad.PaddingBottom.Offset or 0
+                    local Gap = Layout and Layout.Padding.Offset or 0
+                    local N = 0
+                    for _, Ch in ipairs(Holder:GetChildren()) do
+                        if Ch:IsA("GuiObject") then
+                            N += 1
+                            local H = Ch.Size.Y.Offset
+                            TargetH += (if H > 0 then H else 28)
+                        end
+                    end
+                    if N > 1 then TargetH += Gap * (N - 1) end
+                    TargetH += PTop + PBot
+                end
                 Holder.AutomaticSize = Enum.AutomaticSize.None
                 Holder.ClipsDescendants = true
                 if Show then
@@ -18440,6 +18508,8 @@ function Library:CreateWindow(WindowInfo)
                                     Position = UDim2.fromOffset(0, TargetY),
                                 }):Play()
                             end
+                        else
+                            Pill.Visible = false
                         end
                     end
                     GlidePill()
@@ -18580,6 +18650,7 @@ function Library:CreateWindow(WindowInfo)
                 Tab.SideChildren = {}
                 local ParentList = TabButton.Parent
                 local ChildHolder = New("Frame", {
+                    Name = "SideChildHolder",
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
                     ClipsDescendants = true,
@@ -18778,8 +18849,24 @@ function Library:CreateWindow(WindowInfo)
                 if not Holder then return end
                 OwnerTab.SideAnimToken = (OwnerTab.SideAnimToken or 0) + 1
                 local MyTok = OwnerTab.SideAnimToken
-                local Count = OwnerTab.SideChildren and #OwnerTab.SideChildren or 0
-                local TargetH = if Show then (Count * 29 + 4) else 0
+                local TargetH = 0
+                if Show then
+                    local Layout = Holder:FindFirstChildOfClass("UIListLayout")
+                    local Pad = Holder:FindFirstChildOfClass("UIPadding")
+                    local PTop = Pad and Pad.PaddingTop.Offset or 0
+                    local PBot = Pad and Pad.PaddingBottom.Offset or 0
+                    local Gap = Layout and Layout.Padding.Offset or 0
+                    local N = 0
+                    for _, Ch in ipairs(Holder:GetChildren()) do
+                        if Ch:IsA("GuiObject") then
+                            N += 1
+                            local H = Ch.Size.Y.Offset
+                            TargetH += (if H > 0 then H else 28)
+                        end
+                    end
+                    if N > 1 then TargetH += Gap * (N - 1) end
+                    TargetH += PTop + PBot
+                end
                 Holder.AutomaticSize = Enum.AutomaticSize.None
                 Holder.ClipsDescendants = true
                 if Show then
@@ -18853,6 +18940,8 @@ function Library:CreateWindow(WindowInfo)
                                     Position = UDim2.fromOffset(0, TargetY),
                                 }):Play()
                             end
+                        else
+                            Pill.Visible = false
                         end
                     end
                     GlidePill()
@@ -18912,6 +19001,7 @@ function Library:CreateWindow(WindowInfo)
                 Tab.SideChildren = {}
                 local ParentList = TabButton.Parent
                 local ChildHolder = New("Frame", {
+                    Name = "SideChildHolder",
                     AutomaticSize = Enum.AutomaticSize.Y,
                     BackgroundTransparency = 1,
                     ClipsDescendants = true,
