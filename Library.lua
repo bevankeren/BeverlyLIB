@@ -17426,35 +17426,56 @@ function Library:CreateWindow(WindowInfo)
                 local IsHeaderLevel = if IconRail.Visible then ParentTab ~= nil else ParentTab == nil
                 _TabEntry.Underline.Visible = Selected and WindowInfo.TabLayout == "Top" and IsHeaderLevel
             end
+            local function TweenChildHolder(OwnerTab, Show: boolean)
+                local Holder = OwnerTab and OwnerTab.SideChildHolder
+                if not Holder then return end
+                OwnerTab.SideAnimToken = (OwnerTab.SideAnimToken or 0) + 1
+                local MyTok = OwnerTab.SideAnimToken
+                local Count = OwnerTab.SideChildren and #OwnerTab.SideChildren or 0
+                local TargetH = if Show then (Count * 29 + 4) else 0
+                Holder.AutomaticSize = Enum.AutomaticSize.None
+                Holder.ClipsDescendants = true
+                if Show then
+                    if not Holder.Visible then
+                        Holder.Size = UDim2.new(1, 0, 0, 0)
+                        Holder.Visible = true
+                    end
+                    local tw = TweenService:Create(Holder, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(1, 0, 0, TargetH),
+                    })
+                    tw:Play()
+                elseif Holder.Visible then
+                    local tw = TweenService:Create(Holder, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+                        Size = UDim2.new(1, 0, 0, 0),
+                    })
+                    tw.Completed:Once(function()
+                        if OwnerTab.SideAnimToken == MyTok then
+                            Holder.Visible = false
+                        end
+                    end)
+                    tw:Play()
+                end
+            end
+
             if Tab.SideChildren and #Tab.SideChildren > 0 then
                 local IsChildActive = false
                 for _, c in ipairs(Tab.SideChildren) do
                     if Library.ActiveTab == c then IsChildActive = true break end
                 end
-                if Tab.SideChildHolder then
-                    Tab.SideChildHolder.Visible = Selected or IsChildActive
-                end
+                TweenChildHolder(Tab, Selected or IsChildActive)
             elseif Tab.SideParent and Tab.SideParent.SideChildHolder then
-                local AnyChild = Selected
-                if not AnyChild then
-                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
-                        if c ~= Tab and c.Selected then AnyChild = true break end
-                    end
+                if Selected then
+                    TweenChildHolder(Tab.SideParent, true)
+                else
+                    task.defer(function()
+                        local Act = Library.ActiveTab
+                        local Keep = (Act == Tab.SideParent)
+                        for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                            if Act == c then Keep = true break end
+                        end
+                        TweenChildHolder(Tab.SideParent, Keep)
+                    end)
                 end
-                Tab.SideParent.SideChildHolder.Visible = AnyChild
-            end
-            if Tab.SideParent and Tab.SideParent.SideChildHolder and not Selected then
-                --// When leaving a child tab for an unrelated tab, collapse group cleanly after a tick
-                task.defer(function()
-                    local Act = Library.ActiveTab
-                    local Keep = (Act == Tab.SideParent)
-                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
-                        if Act == c then Keep = true break end
-                    end
-                    if Tab.SideParent.SideChildHolder then
-                        Tab.SideParent.SideChildHolder.Visible = Keep
-                    end
-                end)
             end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = Pill and 0 or 1,
@@ -17470,23 +17491,26 @@ function Library:CreateWindow(WindowInfo)
                 local AnchorBtn = if ParentTab and ParentTab.Button then ParentTab.Button else TabButton
                 if Pill and AnchorBtn then
                     local function GlidePill()
-                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible) then return end
+                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible and Tab.Selected) then return end
                         local Scale = math.max(Library.DPIScale, 0.01)
                         local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
-                        if TargetY > 40 and TargetY < (SidebarPanel.AbsoluteSize.Y / Scale) then
+                        local TabsTop = (Tabs.AbsolutePosition.Y - SidebarPanel.AbsolutePosition.Y) / Scale
+                        local TabsBot = TabsTop + (Tabs.AbsoluteSize.Y / Scale)
+                        if TargetY >= (TabsTop - 2) and TargetY <= (TabsBot + 2) then
                             Pill.BackgroundColor3 = GetSchemeValue("AccentColor")
                             if not Pill.Visible then
                                 Pill.Position = UDim2.fromOffset(0, TargetY)
                                 Pill.Visible = true
                             else
-                                TweenService:Create(Pill, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                TweenService:Create(Pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                                     Position = UDim2.fromOffset(0, TargetY),
                                 }):Play()
                             end
                         end
                     end
                     GlidePill()
-                    task.defer(GlidePill)
+                    task.delay(0.06, GlidePill)
+                    task.delay(0.26, GlidePill)
                 end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
@@ -17503,6 +17527,12 @@ function Library:CreateWindow(WindowInfo)
         end
 
         function Tab:Show()
+            --// If this sidebar tab owns nested children, open the first child immediately (never show an empty page!)
+            if Tab.SideChildren and #Tab.SideChildren > 0 then
+                Tab.SideChildren[1]:Show()
+                return
+            end
+
             --// A module restores its last visible section, or shows its own page if there are none.
             local SubTab = GetVisibleSection(Tab)
             if SubTab then
@@ -17710,36 +17740,15 @@ function Library:CreateWindow(WindowInfo)
 
             local function SyncChildrenVis()
                 if not Tab.SideChildHolder then return end
-                local Active = Library.ActiveTab
-                local ShouldShow = (Active == Tab)
-                if not ShouldShow then
-                    for _, c in ipairs(Tab.SideChildren) do
-                        if Active == c then ShouldShow = true break end
-                    end
-                end
-                Tab.SideChildHolder.Visible = ShouldShow
                 --// Keep parent icon rose when one of its children is active
-                if TabIcon and ShouldShow then
+                if TabIcon then
                     TabIcon.ImageColor3 = GetSchemeValue("AccentColor")
                 end
             end
             local OrigShow = ChildTab.Show
             function ChildTab:Show()
-                if Tab.SideChildHolder then Tab.SideChildHolder.Visible = true end
                 OrigShow(ChildTab)
                 SyncChildrenVis()
-                task.defer(function()
-                    if ChildTab.SetSelected then ChildTab:SetSelected(true) end
-                end)
-            end
-            local OrigParentShow = Tab.Show
-            function Tab:Show()
-                if Tab.SideChildren and #Tab.SideChildren > 0 then
-                    Tab.SideChildHolder.Visible = true
-                    Tab.SideChildren[1]:Show()
-                    return
-                end
-                OrigParentShow(Tab)
             end
             return ChildTab
         end
@@ -18351,35 +18360,56 @@ function Library:CreateWindow(WindowInfo)
             if KeyTabEntry and KeyTabEntry.Underline then
                 KeyTabEntry.Underline.Visible = Selected and WindowInfo.TabLayout == "Top" and not IconRail.Visible
             end
+            local function TweenChildHolder(OwnerTab, Show: boolean)
+                local Holder = OwnerTab and OwnerTab.SideChildHolder
+                if not Holder then return end
+                OwnerTab.SideAnimToken = (OwnerTab.SideAnimToken or 0) + 1
+                local MyTok = OwnerTab.SideAnimToken
+                local Count = OwnerTab.SideChildren and #OwnerTab.SideChildren or 0
+                local TargetH = if Show then (Count * 29 + 4) else 0
+                Holder.AutomaticSize = Enum.AutomaticSize.None
+                Holder.ClipsDescendants = true
+                if Show then
+                    if not Holder.Visible then
+                        Holder.Size = UDim2.new(1, 0, 0, 0)
+                        Holder.Visible = true
+                    end
+                    local tw = TweenService:Create(Holder, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(1, 0, 0, TargetH),
+                    })
+                    tw:Play()
+                elseif Holder.Visible then
+                    local tw = TweenService:Create(Holder, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+                        Size = UDim2.new(1, 0, 0, 0),
+                    })
+                    tw.Completed:Once(function()
+                        if OwnerTab.SideAnimToken == MyTok then
+                            Holder.Visible = false
+                        end
+                    end)
+                    tw:Play()
+                end
+            end
+
             if Tab.SideChildren and #Tab.SideChildren > 0 then
                 local IsChildActive = false
                 for _, c in ipairs(Tab.SideChildren) do
                     if Library.ActiveTab == c then IsChildActive = true break end
                 end
-                if Tab.SideChildHolder then
-                    Tab.SideChildHolder.Visible = Selected or IsChildActive
-                end
+                TweenChildHolder(Tab, Selected or IsChildActive)
             elseif Tab.SideParent and Tab.SideParent.SideChildHolder then
-                local AnyChild = Selected
-                if not AnyChild then
-                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
-                        if c ~= Tab and c.Selected then AnyChild = true break end
-                    end
+                if Selected then
+                    TweenChildHolder(Tab.SideParent, true)
+                else
+                    task.defer(function()
+                        local Act = Library.ActiveTab
+                        local Keep = (Act == Tab.SideParent)
+                        for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                            if Act == c then Keep = true break end
+                        end
+                        TweenChildHolder(Tab.SideParent, Keep)
+                    end)
                 end
-                Tab.SideParent.SideChildHolder.Visible = AnyChild
-            end
-            if Tab.SideParent and Tab.SideParent.SideChildHolder and not Selected then
-                --// When leaving a child tab for an unrelated tab, collapse group cleanly after a tick
-                task.defer(function()
-                    local Act = Library.ActiveTab
-                    local Keep = (Act == Tab.SideParent)
-                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
-                        if Act == c then Keep = true break end
-                    end
-                    if Tab.SideParent.SideChildHolder then
-                        Tab.SideParent.SideChildHolder.Visible = Keep
-                    end
-                end)
             end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = Pill and 0 or 1,
@@ -18395,23 +18425,26 @@ function Library:CreateWindow(WindowInfo)
                 local AnchorBtn = TabButton
                 if Pill and AnchorBtn then
                     local function GlidePill()
-                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible) then return end
+                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible and Tab.Selected) then return end
                         local Scale = math.max(Library.DPIScale, 0.01)
                         local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
-                        if TargetY > 40 and TargetY < (SidebarPanel.AbsoluteSize.Y / Scale) then
+                        local TabsTop = (Tabs.AbsolutePosition.Y - SidebarPanel.AbsolutePosition.Y) / Scale
+                        local TabsBot = TabsTop + (Tabs.AbsoluteSize.Y / Scale)
+                        if TargetY >= (TabsTop - 2) and TargetY <= (TabsBot + 2) then
                             Pill.BackgroundColor3 = GetSchemeValue("AccentColor")
                             if not Pill.Visible then
                                 Pill.Position = UDim2.fromOffset(0, TargetY)
                                 Pill.Visible = true
                             else
-                                TweenService:Create(Pill, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                TweenService:Create(Pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                                     Position = UDim2.fromOffset(0, TargetY),
                                 }):Play()
                             end
                         end
                     end
                     GlidePill()
-                    task.defer(GlidePill)
+                    task.delay(0.06, GlidePill)
+                    task.delay(0.26, GlidePill)
                 end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
@@ -18585,36 +18618,15 @@ function Library:CreateWindow(WindowInfo)
 
             local function SyncChildrenVis()
                 if not Tab.SideChildHolder then return end
-                local Active = Library.ActiveTab
-                local ShouldShow = (Active == Tab)
-                if not ShouldShow then
-                    for _, c in ipairs(Tab.SideChildren) do
-                        if Active == c then ShouldShow = true break end
-                    end
-                end
-                Tab.SideChildHolder.Visible = ShouldShow
                 --// Keep parent icon rose when one of its children is active
-                if TabIcon and ShouldShow then
+                if TabIcon then
                     TabIcon.ImageColor3 = GetSchemeValue("AccentColor")
                 end
             end
             local OrigShow = ChildTab.Show
             function ChildTab:Show()
-                if Tab.SideChildHolder then Tab.SideChildHolder.Visible = true end
                 OrigShow(ChildTab)
                 SyncChildrenVis()
-                task.defer(function()
-                    if ChildTab.SetSelected then ChildTab:SetSelected(true) end
-                end)
-            end
-            local OrigParentShow = Tab.Show
-            function Tab:Show()
-                if Tab.SideChildren and #Tab.SideChildren > 0 then
-                    Tab.SideChildHolder.Visible = true
-                    Tab.SideChildren[1]:Show()
-                    return
-                end
-                OrigParentShow(Tab)
             end
             return ChildTab
         end
@@ -18761,35 +18773,56 @@ function Library:CreateWindow(WindowInfo)
             if CustomTabEntry and CustomTabEntry.Underline then
                 CustomTabEntry.Underline.Visible = Selected and WindowInfo.TabLayout == "Top" and not IconRail.Visible
             end
+            local function TweenChildHolder(OwnerTab, Show: boolean)
+                local Holder = OwnerTab and OwnerTab.SideChildHolder
+                if not Holder then return end
+                OwnerTab.SideAnimToken = (OwnerTab.SideAnimToken or 0) + 1
+                local MyTok = OwnerTab.SideAnimToken
+                local Count = OwnerTab.SideChildren and #OwnerTab.SideChildren or 0
+                local TargetH = if Show then (Count * 29 + 4) else 0
+                Holder.AutomaticSize = Enum.AutomaticSize.None
+                Holder.ClipsDescendants = true
+                if Show then
+                    if not Holder.Visible then
+                        Holder.Size = UDim2.new(1, 0, 0, 0)
+                        Holder.Visible = true
+                    end
+                    local tw = TweenService:Create(Holder, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                        Size = UDim2.new(1, 0, 0, TargetH),
+                    })
+                    tw:Play()
+                elseif Holder.Visible then
+                    local tw = TweenService:Create(Holder, TweenInfo.new(0.18, Enum.EasingStyle.Quad, Enum.EasingDirection.InOut), {
+                        Size = UDim2.new(1, 0, 0, 0),
+                    })
+                    tw.Completed:Once(function()
+                        if OwnerTab.SideAnimToken == MyTok then
+                            Holder.Visible = false
+                        end
+                    end)
+                    tw:Play()
+                end
+            end
+
             if Tab.SideChildren and #Tab.SideChildren > 0 then
                 local IsChildActive = false
                 for _, c in ipairs(Tab.SideChildren) do
                     if Library.ActiveTab == c then IsChildActive = true break end
                 end
-                if Tab.SideChildHolder then
-                    Tab.SideChildHolder.Visible = Selected or IsChildActive
-                end
+                TweenChildHolder(Tab, Selected or IsChildActive)
             elseif Tab.SideParent and Tab.SideParent.SideChildHolder then
-                local AnyChild = Selected
-                if not AnyChild then
-                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
-                        if c ~= Tab and c.Selected then AnyChild = true break end
-                    end
+                if Selected then
+                    TweenChildHolder(Tab.SideParent, true)
+                else
+                    task.defer(function()
+                        local Act = Library.ActiveTab
+                        local Keep = (Act == Tab.SideParent)
+                        for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                            if Act == c then Keep = true break end
+                        end
+                        TweenChildHolder(Tab.SideParent, Keep)
+                    end)
                 end
-                Tab.SideParent.SideChildHolder.Visible = AnyChild
-            end
-            if Tab.SideParent and Tab.SideParent.SideChildHolder and not Selected then
-                --// When leaving a child tab for an unrelated tab, collapse group cleanly after a tick
-                task.defer(function()
-                    local Act = Library.ActiveTab
-                    local Keep = (Act == Tab.SideParent)
-                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
-                        if Act == c then Keep = true break end
-                    end
-                    if Tab.SideParent.SideChildHolder then
-                        Tab.SideParent.SideChildHolder.Visible = Keep
-                    end
-                end)
             end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = Pill and 0 or 1,
@@ -18805,23 +18838,26 @@ function Library:CreateWindow(WindowInfo)
                 local AnchorBtn = TabButton
                 if Pill and AnchorBtn then
                     local function GlidePill()
-                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible) then return end
+                        if not (Pill.Parent and AnchorBtn.Parent and SidebarPanel.Visible and Tab.Selected) then return end
                         local Scale = math.max(Library.DPIScale, 0.01)
                         local TargetY = ((AnchorBtn.AbsolutePosition.Y + AnchorBtn.AbsoluteSize.Y * 0.5) - SidebarPanel.AbsolutePosition.Y) / Scale
-                        if TargetY > 40 and TargetY < (SidebarPanel.AbsoluteSize.Y / Scale) then
+                        local TabsTop = (Tabs.AbsolutePosition.Y - SidebarPanel.AbsolutePosition.Y) / Scale
+                        local TabsBot = TabsTop + (Tabs.AbsoluteSize.Y / Scale)
+                        if TargetY >= (TabsTop - 2) and TargetY <= (TabsBot + 2) then
                             Pill.BackgroundColor3 = GetSchemeValue("AccentColor")
                             if not Pill.Visible then
                                 Pill.Position = UDim2.fromOffset(0, TargetY)
                                 Pill.Visible = true
                             else
-                                TweenService:Create(Pill, TweenInfo.new(0.26, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
+                                TweenService:Create(Pill, TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.Out), {
                                     Position = UDim2.fromOffset(0, TargetY),
                                 }):Play()
                             end
                         end
                     end
                     GlidePill()
-                    task.defer(GlidePill)
+                    task.delay(0.06, GlidePill)
+                    task.delay(0.26, GlidePill)
                 end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
@@ -18914,36 +18950,15 @@ function Library:CreateWindow(WindowInfo)
 
             local function SyncChildrenVis()
                 if not Tab.SideChildHolder then return end
-                local Active = Library.ActiveTab
-                local ShouldShow = (Active == Tab)
-                if not ShouldShow then
-                    for _, c in ipairs(Tab.SideChildren) do
-                        if Active == c then ShouldShow = true break end
-                    end
-                end
-                Tab.SideChildHolder.Visible = ShouldShow
                 --// Keep parent icon rose when one of its children is active
-                if TabIcon and ShouldShow then
+                if TabIcon then
                     TabIcon.ImageColor3 = GetSchemeValue("AccentColor")
                 end
             end
             local OrigShow = ChildTab.Show
             function ChildTab:Show()
-                if Tab.SideChildHolder then Tab.SideChildHolder.Visible = true end
                 OrigShow(ChildTab)
                 SyncChildrenVis()
-                task.defer(function()
-                    if ChildTab.SetSelected then ChildTab:SetSelected(true) end
-                end)
-            end
-            local OrigParentShow = Tab.Show
-            function Tab:Show()
-                if Tab.SideChildren and #Tab.SideChildren > 0 then
-                    Tab.SideChildHolder.Visible = true
-                    Tab.SideChildren[1]:Show()
-                    return
-                end
-                OrigParentShow(Tab)
             end
             return ChildTab
         end
