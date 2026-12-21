@@ -8235,12 +8235,12 @@ do
 
         local Label = New("TextLabel", {
             BackgroundTransparency = 1,
-            FontFace = if RenderAsSwitch then "FontMedium" else "Font",
+            FontFace = "Font",
             Position = UDim2.fromOffset(if RenderAsSwitch then 4 else 26, 0),
-            Size = UDim2.new(1, if RenderAsSwitch then -48 else -30, 1, 0),
+            Size = UDim2.new(1, if RenderAsSwitch then -44 else -30, 1, 0),
             Text = Toggle.Text,
-            TextSize = 13,
-            TextTransparency = 0.25,
+            TextSize = if RenderAsSwitch then 14 else 13,
+            TextTransparency = 0,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Button,
         })
@@ -8257,7 +8257,7 @@ do
             AnchorPoint = Vector2.new(if RenderAsSwitch then 1 else 0, 0.5),
             BackgroundColor3 = "ToggleOffColor",
             Position = if RenderAsSwitch then UDim2.new(1, -4, 0.5, 0) else UDim2.new(0, 4, 0.5, 0),
-            Size = if RenderAsSwitch then UDim2.fromOffset(34, 18) else UDim2.fromOffset(15, 15),
+            Size = if RenderAsSwitch then UDim2.fromOffset(30, 18) else UDim2.fromOffset(15, 15),
             Parent = Button,
         })
         local CheckboxCorner = New("UICorner", {
@@ -8273,7 +8273,7 @@ do
 
         local CheckboxStroke = New("UIStroke", {
             Color = "OutlineColor",
-            Transparency = 0.2,
+            Transparency = if RenderAsSwitch then 1 else 0.35,
             Parent = Checkbox,
         })
 
@@ -8336,10 +8336,10 @@ do
             local Ink = GetContrastInk(ActiveRgb)
 
             if Knob then
-                local KnobColor = if Toggle.Value then Ink else Library.Scheme.FontColor
-                Knob.BackgroundTransparency = if Toggle.Disabled then 0.55 elseif Toggle.Value then 0 else 0.18
+                local KnobColor = if Toggle.Value then Library.Scheme.BackgroundColor else Library.Scheme.FontColor
+                Knob.BackgroundTransparency = if Toggle.Disabled then 0.55 else 0
                 if PreviousKnobValue ~= Toggle.Value then
-                    local Target = UDim2.new(0, if Toggle.Value then 18 else 2, 0.5, 0)
+                    local Target = UDim2.new(0, if Toggle.Value then 14 else 2, 0.5, 0)
                     if PreviousKnobValue == nil or Toggle.Disabled then
                         Knob.Position = Target
                         Knob.BackgroundColor3 = KnobColor
@@ -8977,7 +8977,7 @@ do
 
         local Track = New("Frame", {
             AnchorPoint = Vector2.new(0, 0.5),
-            BackgroundColor3 = "BackgroundColor",
+            BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 0.5),
             Size = UDim2.new(1, 0, 0, Info.Compact and 18 or 6),
             Parent = Bar,
@@ -8988,7 +8988,7 @@ do
         })
         local TrackStroke = New("UIStroke", {
             Color = "OutlineColor",
-            Transparency = 0.22,
+            Transparency = 1,
             Parent = Track,
         })
 
@@ -9038,7 +9038,7 @@ do
             })
         end
 
-        --// Fill is a glossy pill: a soft top-to-bottom sheen over the accent
+        --// Flat solid accent fill matching tonal UI
         local Fill = New("Frame", {
             BackgroundColor3 = "ModuleAccentColor",
             Size = UDim2.fromScale(0.5, 1),
@@ -9047,11 +9047,6 @@ do
         })
         New("UICorner", {
             CornerRadius = UDim.new(1, 0),
-            Parent = Fill,
-        })
-        New("UIGradient", {
-            Color = ColorSequence.new(Color3.new(1, 1, 1), Color3.fromRGB(209, 209, 218)),
-            Rotation = 90,
             Parent = Fill,
         })
         if not Info.Compact then
@@ -9064,12 +9059,6 @@ do
                 Parent = Fill,
             })
             New("UICorner", { CornerRadius = UDim.new(1, 0), Parent = Thumb })
-            New("UIStroke", {
-                Color = "BackgroundColor",
-                Thickness = 1.5,
-                Transparency = 0.15,
-                Parent = Thumb,
-            })
         end
 
         local FillTween
@@ -15551,7 +15540,7 @@ function Library:CreateWindow(WindowInfo)
             AutomaticSize = Enum.AutomaticSize.X,
             BackgroundColor3 = "MainColor",
             BackgroundTransparency = 1,
-            Size = UDim2.fromOffset(0, TabBarHeight - 4),
+            Size = UDim2.fromOffset(0, if Parent then 28 else 34),
             Text = "",
             LayoutOrder = Order,
             Parent = Parent or ButtonParent or Tabs,
@@ -15591,7 +15580,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             BorderSizePixel = 0,
             LayoutOrder = -1,
-            Size = UDim2.fromOffset(3, 16),
+            Size = UDim2.fromOffset(3, 18),
             Visible = false,
             Parent = TabContent,
         })
@@ -15605,10 +15594,10 @@ function Library:CreateWindow(WindowInfo)
         local TabIcon
         if Icon then
             TabIcon = New("ImageLabel", {
-                ImageColor3 = Icon.Custom and "WhiteColor" or "FontColor",
-                ImageTransparency = 0.45,
+                ImageColor3 = Icon.Custom and "WhiteColor" or "MutedFontColor",
+                ImageTransparency = 0,
                 ScaleType = Enum.ScaleType.Fit,
-                Size = UDim2.fromOffset(14, 14),
+                Size = UDim2.fromOffset(if Parent then 14 else 16, if Parent then 14 else 16),
                 Parent = TabContent,
             })
             Library:ApplyLucideIcon(TabIcon, Icon)
@@ -15621,8 +15610,9 @@ function Library:CreateWindow(WindowInfo)
             LayoutOrder = 1,
             Size = UDim2.fromScale(0, 1),
             Text = Name,
-            TextSize = 12,
-            TextTransparency = 0.45,
+            TextSize = if Parent then 12 else 14,
+            TextTransparency = 0,
+            TextColor3 = "MutedFontColor",
             Parent = TabContent,
         })
 
