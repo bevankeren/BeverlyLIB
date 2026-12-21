@@ -13505,14 +13505,6 @@ function Library:CreateWindow(WindowInfo)
             Visible = false,
             Parent = ScreenGui,
         })
-        New("UIGradient", {
-            Color = ColorSequence.new({
-                ColorSequenceKeypoint.new(0, Color3.fromRGB(255, 255, 255)),
-                ColorSequenceKeypoint.new(1, Color3.fromRGB(238, 240, 246)),
-            }),
-            Rotation = 90,
-            Parent = MainFrame,
-        })
         RegisterCorner(New("UICorner", {
             CornerRadius = UDim.new(0, WindowInfo.CornerRadius),
             Parent = MainFrame,
@@ -19146,28 +19138,78 @@ function Library:CreateWindow(WindowInfo)
 
         SetWeatherShown(Library.Toggled)
 
+        local ToggleScaleTween = nil
+        local function CancelScaleTween()
+            if ToggleScaleTween then
+                pcall(function() ToggleScaleTween:Cancel() end)
+                ToggleScaleTween = nil
+            end
+        end
+
         if Library.Animations and Library.Animations.ToggleWindow == true then
             ToggleAnimToken += 1
+            local MyToken = ToggleAnimToken
             StopWindowToggleTweens()
+            CancelScaleTween()
+
+            local RestScale = math.max(Library.DPIScale, 0.01)
+            local MiniScale = RestScale * 0.06
+            local IslandInst = Library.Island
+            local HasPill = (IslandInst ~= nil and IslandInst.Visible and ScreenGui ~= nil)
+            local function PillTargetPos()
+                local W = MainFrame.Size.X.Offset
+                local H = MainFrame.Size.Y.Offset
+                local ParentAbs = ScreenGui.AbsolutePosition
+                local PillCenter = (IslandInst.AbsolutePosition + IslandInst.AbsoluteSize * 0.5) - ParentAbs
+                return UDim2.fromOffset(PillCenter.X - W * MiniScale * 0.5, PillCenter.Y - H * MiniScale * 0.5)
+            end
 
             if Library.Toggled then
                 ScreenGui.Enabled = true
-                MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 6)
+                if HasPill then
+                    MainFrame.Position = PillTargetPos()
+                    MainScale.Scale = MiniScale
+                else
+                    MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 8)
+                    MainScale.Scale = RestScale * 0.94
+                end
                 MainFrame.Visible = true
-                TogglePosTween = TweenService:Create(MainFrame, OpenTweenInfo, {
-                    Position = OpenPosition,
-                })
+                local PopInfo = TweenInfo.new(0.32, Enum.EasingStyle.Quint, Enum.EasingDirection.Out)
+                TogglePosTween = TweenService:Create(MainFrame, PopInfo, { Position = OpenPosition })
+                ToggleScaleTween = TweenService:Create(MainScale, PopInfo, { Scale = RestScale })
                 TogglePosTween:Play()
+                ToggleScaleTween:Play()
             else
-                OpenPosition = MainFrame.Position
-                MainFrame.Visible = false
-                ScreenGui.Enabled = false
+                if MainScale.Scale > RestScale * 0.8 then
+                    OpenPosition = MainFrame.Position
+                end
+                if HasPill then
+                    local SuckInfo = TweenInfo.new(0.24, Enum.EasingStyle.Quint, Enum.EasingDirection.In)
+                    TogglePosTween = TweenService:Create(MainFrame, SuckInfo, { Position = PillTargetPos() })
+                    ToggleScaleTween = TweenService:Create(MainScale, SuckInfo, { Scale = MiniScale })
+                    TogglePosTween.Completed:Once(function()
+                        if ToggleAnimToken == MyToken and not Library.Toggled then
+                            MainFrame.Visible = false
+                            ScreenGui.Enabled = false
+                            MainFrame.Position = OpenPosition
+                            MainScale.Scale = RestScale
+                        end
+                    end)
+                    TogglePosTween:Play()
+                    ToggleScaleTween:Play()
+                else
+                    MainFrame.Visible = false
+                    ScreenGui.Enabled = false
+                    MainScale.Scale = RestScale
+                end
             end
         else
             StopWindowToggleTweens()
+            CancelScaleTween()
             if not Library.Toggled then
                 OpenPosition = MainFrame.Position
             end
+            MainScale.Scale = Library.DPIScale
             MainFrame.Visible = Library.Toggled
             ScreenGui.Enabled = Library.Toggled
         end
@@ -19562,7 +19604,7 @@ function Library:CreateWindow(WindowInfo)
 
         task.spawn(function()
             while not Library.Unloaded do
-                if Minimized and Island.Visible then
+                if Island.Visible then
                     IslandPing.Text = ReadPingMs()
                 end
                 task.wait(1)
@@ -19610,7 +19652,7 @@ function Library:CreateWindow(WindowInfo)
             Tween:Play()
         end
 
-        --// Every hide/show goes through Window:Toggle (minimize button, keybind, toggle button), so sync the island here
+        --// Keep the floating pill permanently visible so users can always click it to suck-in / pop-out the UI
         local BaseToggle = Window.Toggle
         function Window:Toggle(Value: boolean?)
             local Result = BaseToggle(Window, Value)
@@ -19618,15 +19660,12 @@ function Library:CreateWindow(WindowInfo)
                 return Result
             end
 
-            if not Library.Toggled and not Minimized then
-                Minimized = true
-                Library.Minimized = true
+            Minimized = not Library.Toggled
+            Library.Minimized = Minimized
+            if not Island.Visible then
                 ShowIsland()
-            elseif Library.Toggled and Minimized then
-                Minimized = false
-                Library.Minimized = false
-                Hovering = false
-                HideIsland()
+            else
+                RefreshIsland()
             end
             return Result
         end
@@ -19649,17 +19688,13 @@ function Library:CreateWindow(WindowInfo)
 
         Island.MouseEnter:Connect(function()
             Hovering = true
-            if Minimized then
-                RefreshIsland()
-            end
+            RefreshIsland()
         end)
         Island.MouseLeave:Connect(function()
             Hovering = false
-            if Minimized then
-                RefreshIsland()
-            end
+            RefreshIsland()
         end)
-        --// Draggable like the toggle button; a press that turned into a drag doesn't reopen the UI
+        --// Draggable like the toggle button; a press that turned into a drag doesn't toggle the UI
         Library:MakeDraggable(Island, Island, true)
         local IslandPressPosition
         Island.InputBegan:Connect(function(Input: InputObject)
@@ -19671,10 +19706,16 @@ function Library:CreateWindow(WindowInfo)
             if IslandPressPosition and (Island.AbsolutePosition - IslandPressPosition).Magnitude > 6 then
                 return
             end
-            Window:Restore()
+            --// Tactile pill bounce on toggle click
+            IslandPopScale.Scale = 0.88
+            TweenService:Create(IslandPopScale, TweenInfo.new(0.28, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                Scale = if Hovering then 1.05 else 1.0,
+            }):Play()
+            Window:Toggle()
         end)
 
         Library.Island = Island
+        task.defer(ShowIsland)
     end
 
     --// Built-in BigFroot-style Home tab template (changelog + Quick actions + 3-col KPI tiles + account)
