@@ -13229,6 +13229,7 @@ function Library:CreateWindow(WindowInfo)
     local ProfileCard
     local ProfileHeight = 52
     local FolderButton
+    local MinimizeButton
     local TabPicker
     local TabPickerLabel
     local TabPickerMenu
@@ -13828,7 +13829,7 @@ function Library:CreateWindow(WindowInfo)
         })
 
         --// Minimize button: a square that fills on hover, hides the UI like the toggle keybind
-        local MinimizeButton = New("TextButton", {
+        MinimizeButton = New("TextButton", {
             AutoButtonColor = false,
             BackgroundColor3 = "MainColor",
             BackgroundTransparency = 1,
@@ -15324,14 +15325,14 @@ function Library:CreateWindow(WindowInfo)
             SearchBox.Position = UDim2.new(1, -WindowPadding, 0, HeaderRowHeight / 2)
             SearchBox.Size = UDim2.fromOffset(128, 30)
             SearchBox.Parent = TopBar
-            MinimizeButton.Visible = false
+            if MinimizeButton then MinimizeButton.Visible = false end
         else
             local ButtonSize = if Library.IsMobile then 40 else 28
             FolderButton.Size = UDim2.fromOffset(ButtonSize, ButtonSize)
             CurrentTabLabel.AnchorPoint = Vector2.zero
             CurrentTabLabel.TextSize = 13
             SearchBox.AnchorPoint = Vector2.zero
-            MinimizeButton.Visible = true
+            if MinimizeButton then MinimizeButton.Visible = true end
         end
         FolderButton.Visible = (not Side) and (Library.QuickConfigProvider ~= nil)
         TabPicker.Visible = false
