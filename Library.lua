@@ -13151,7 +13151,7 @@ function Library:CreateWindow(WindowInfo)
     --// Shell layout: header, tab strip, content, pulse, footer
     local WindowPadding = 12
     --// Top: centered command search over content; the icon rail is independent of legacy Side mode.
-    local HeaderRowHeight = 50
+    local HeaderRowHeight = 62
     local TabBarHeight = if Library.IsMobile then 42 else 34
     local HeaderHeight = HeaderRowHeight + TabBarHeight
     local FooterHeight = if WindowInfo.TabLayout == "Side" then 0 else 26
@@ -13686,25 +13686,37 @@ function Library:CreateWindow(WindowInfo)
         })
         Library:MakeDraggable(MainFrame, TopBar, false, true, WindowSnapConfig)
 
-        --// Title \\--
+        --// Title (36x36 rounded-square logo badge + 17px bold title + 12px muted subtitle)
         TitleHolder = New("Frame", {
             BackgroundTransparency = 1,
-            Position = UDim2.fromOffset(WindowPadding + 2, 0),
-            Size = UDim2.fromOffset(SearchWidth - 2, HeaderRowHeight),
+            Position = UDim2.fromOffset(14, 0),
+            Size = UDim2.fromOffset(SidebarWidth - 20, HeaderRowHeight),
             Parent = TopBar,
         })
         New("UIListLayout", {
             FillDirection = Enum.FillDirection.Horizontal,
             HorizontalAlignment = Enum.HorizontalAlignment.Left,
             VerticalAlignment = Enum.VerticalAlignment.Center,
-            Padding = UDim.new(0, 7),
+            Padding = UDim.new(0, 10),
             Parent = TitleHolder,
         })
 
+        local TitleIconBadge = nil
         if WindowInfo.Icon then
-            WindowIcon = Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
-                Size = WindowInfo.IconSize,
+            TitleIconBadge = New("Frame", {
+                BackgroundColor3 = "AccentColor",
+                BackgroundTransparency = 0.80,
+                BorderSizePixel = 0,
+                ClipsDescendants = true,
+                Size = UDim2.fromOffset(36, 36),
                 Parent = TitleHolder,
+            })
+            New("UICorner", { CornerRadius = UDim.new(0, 9), Parent = TitleIconBadge })
+            WindowIcon = Library:CreateIcon(Library:GetCustomIcon(WindowInfo.Icon), {
+                AnchorPoint = Vector2.new(0.5, 0.5),
+                Position = UDim2.fromScale(0.5, 0.5),
+                Size = UDim2.fromOffset(26, 26),
+                Parent = TitleIconBadge,
             })
         end
 
@@ -13726,7 +13738,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             FontFace = "FontBold",
             LayoutOrder = 1,
-            Size = UDim2.new(1, 0, 0, 19),
+            Size = UDim2.new(1, 0, 0, 20),
             Text = WindowInfo.Title,
             TextSize = 17,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -13739,10 +13751,10 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             FontFace = "Font",
             LayoutOrder = 2,
-            Size = UDim2.new(1, 0, 0, 13),
+            Size = UDim2.new(1, 0, 0, 14),
             Text = "",
             TextColor3 = "MutedFontColor",
-            TextSize = 11,
+            TextSize = 12,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
             Visible = false,
@@ -13751,8 +13763,10 @@ function Library:CreateWindow(WindowInfo)
 
         RefreshWindowTitleSize = function()
             local IconWidth = 0
-            if WindowIcon and WindowIcon.Visible then
-                IconWidth = WindowIcon.Size.X.Offset + 7
+            if TitleIconBadge and TitleIconBadge.Visible then
+                IconWidth = 36 + 10
+            elseif WindowIcon and WindowIcon.Visible then
+                IconWidth = WindowIcon.Size.X.Offset + 10
             end
 
             local Width = math.max(0, (TitleHolder.AbsoluteSize.X / Library.DPIScale) - IconWidth)
@@ -15282,7 +15296,7 @@ function Library:CreateWindow(WindowInfo)
         Layout = if typeof(Layout) == "string" and string.lower(Layout) == "side" then "Side" else "Top"
         WindowInfo.TabLayout = Layout
 
-        local SideTop = HeaderRowHeight + 12
+        local SideTop = HeaderRowHeight + 6
         local Side = Layout == "Side"
         local SidebarShown = Side and not Window.SidebarHidden
         SidebarPanel.Visible = SidebarShown
@@ -15771,7 +15785,7 @@ function Library:CreateWindow(WindowInfo)
             BackgroundColor3 = "MainColor",
             BackgroundTransparency = 1,
             LayoutOrder = 0,
-            Size = UDim2.new(1, 0, 0, 30),
+            Size = UDim2.new(1, 0, 0, 24),
             Text = "",
             Parent = Holder,
         })
@@ -15785,8 +15799,8 @@ function Library:CreateWindow(WindowInfo)
         local HeaderLabel = New("TextLabel", {
             BackgroundTransparency = 1,
             FontFace = "FontMedium",
-            Position = UDim2.fromOffset(8, 0),
-            Size = UDim2.new(1, -34, 1, 0),
+            Position = UDim2.fromOffset(14, 0),
+            Size = UDim2.new(1, -38, 1, 0),
             Text = Category.Name,
             TextColor3 = "MutedFontColor",
             TextSize = 12,
@@ -17314,11 +17328,15 @@ function Library:CreateWindow(WindowInfo)
                 return
             end
 
-            TweenService:Create(TabLabel, Library.TweenInfo, {
-                TextTransparency = Hovering and 0.15 or 0.45,
+            TweenService:Create(TabLabel, Library.HoverTweenInfo, {
+                TextColor3 = if Hovering then GetSchemeValue("FontColor") else GetSchemeValue("MutedFontColor"):Lerp(GetSchemeValue("FontColor"), 0.35),
+                TextTransparency = 0,
             }):Play()
             if TabIcon then
-                TweenIcon(TabIcon, { ImageTransparency = Hovering and 0.15 or 0.45 })
+                TweenService:Create(TabIcon, Library.HoverTweenInfo, {
+                    ImageColor3 = if Hovering then GetSchemeValue("FontColor") else GetSchemeValue("MutedFontColor"):Lerp(GetSchemeValue("FontColor"), 0.30),
+                    ImageTransparency = 0,
+                }):Play()
             end
         end
 
@@ -17364,11 +17382,11 @@ function Library:CreateWindow(WindowInfo)
                 end
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
-                TextColor3 = if Selected then GetSchemeValue("FontColor") else GetSchemeValue("MutedFontColor"),
+                TextColor3 = if Selected then GetSchemeValue("FontColor") else GetSchemeValue("MutedFontColor"):Lerp(GetSchemeValue("FontColor"), 0.35),
                 TextTransparency = 0,
             }):Play()
             if TabIcon then
-                local IconColor = if Selected then GetSchemeValue("AccentColor") else GetSchemeValue("MutedFontColor")
+                local IconColor = if Selected then GetSchemeValue("AccentColor") else GetSchemeValue("MutedFontColor"):Lerp(GetSchemeValue("FontColor"), 0.30)
                 TweenService:Create(TabIcon, Library.TweenInfo, {
                     ImageColor3 = IconColor,
                     ImageTransparency = 0,
@@ -19644,19 +19662,123 @@ function Library:CreateWindow(WindowInfo)
         Library.Island = Island
     end
 
-    --// Built-in BigFroot-style Home tab template (changelog + 3-col KPI tiles + account)
+    --// Built-in BigFroot-style Home tab template (changelog + Quick actions + 3-col KPI tiles + account)
     function Window:AddHomeTemplate(Info)
         Info = typeof(Info) == "table" and Info or {}
-        local HomeTab = Window:AddTab({
-            Name = Info.Name or "Home",
-            Icon = Info.Icon or "home",
-            Order = Info.Order or 1,
-        })
+        local HomeTab = if Info.Category and typeof(Info.Category.AddTab) == "function"
+            then Info.Category:AddTab({
+                Name = Info.Name or "Home",
+                Icon = Info.Icon or "home",
+                Order = Info.Order or 1,
+            })
+            else Window:AddTab({
+                Name = Info.Name or "Home",
+                Icon = Info.Icon or "home",
+                Order = Info.Order or 1,
+            })
         local StartTime = os.clock()
         local GbNews = HomeTab:AddGroupbox({ Side = 1, Name = Info.ChangelogTitle or "Announcements", IconName = "bell" })
+        local GbQuick = if Info.QuickActions ~= false then HomeTab:AddGroupbox({ Side = 1, Name = "Quick actions", IconName = "zap" }) else nil
         local GbStatus = HomeTab:AddGroupbox({ Side = 2, Name = "Status", IconName = "clock" })
         local GbStats = if Info.Stats ~= false then HomeTab:AddGroupbox({ Side = 2, Name = "Stats", IconName = "bar-chart-2" }) else nil
         local GbAccount = HomeTab:AddGroupbox({ Side = 2, Name = "Account", IconName = "key" })
+
+        if GbQuick then
+            local Grid = New("Frame", {
+                AutomaticSize = Enum.AutomaticSize.Y,
+                BackgroundTransparency = 1,
+                Size = UDim2.fromScale(1, 0),
+                Parent = GbQuick.Container,
+            })
+            New("UIGridLayout", {
+                CellPadding = UDim2.fromOffset(6, 6),
+                CellSize = UDim2.new(0.5, -3, 0, 30),
+                SortOrder = Enum.SortOrder.LayoutOrder,
+                Parent = Grid,
+            })
+            local function MakeQuickBtn(ParentInst, LabelText, Order, FullWidth, OnClick)
+                local Btn = New("TextButton", {
+                    AutoButtonColor = false,
+                    BackgroundColor3 = "MainColor",
+                    BorderSizePixel = 0,
+                    FontFace = "FontMedium",
+                    LayoutOrder = Order,
+                    Size = if FullWidth then UDim2.new(1, 0, 0, 30) else UDim2.fromScale(1, 1),
+                    Text = LabelText,
+                    TextColor3 = "FontColor",
+                    TextSize = 12,
+                    Parent = ParentInst,
+                })
+                New("UICorner", { CornerRadius = UDim.new(0, 7), Parent = Btn })
+                Btn.MouseEnter:Connect(function()
+                    TweenService:Create(Btn, Library.HoverTweenInfo, { BackgroundColor3 = GetSchemeValue("HoverColor") }):Play()
+                end)
+                Btn.MouseLeave:Connect(function()
+                    TweenService:Create(Btn, Library.HoverTweenInfo, { BackgroundColor3 = GetSchemeValue("MainColor") }):Play()
+                end)
+                Btn.Activated:Connect(function()
+                    if typeof(OnClick) == "function" then
+                        pcall(OnClick)
+                    end
+                end)
+                return Btn
+            end
+
+            local Actions = typeof(Info.QuickActions) == "table" and Info.QuickActions or {
+                {
+                    Text = "Copy Discord",
+                    Func = function()
+                        local Url = tostring(Info.Discord or "https://github.com/bevankeren")
+                        if typeof(setclipboard) == "function" then pcall(setclipboard, Url) end
+                        if typeof(Library.Notify) == "function" then Library:Notify("Copied link", 2.5) end
+                    end,
+                },
+                {
+                    Text = "Load config",
+                    Func = function()
+                        if typeof(Info.OnLoadConfig) == "function" then
+                            Info.OnLoadConfig()
+                        elseif typeof(Library.Notify) == "function" then
+                            Library:Notify("No autoload config", 2.5)
+                        end
+                    end,
+                },
+                {
+                    Text = "Rejoin",
+                    Func = function()
+                        pcall(function()
+                            game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, game.JobId, Players.LocalPlayer)
+                        end)
+                    end,
+                },
+                {
+                    Text = "Server hop",
+                    Func = function()
+                        task.spawn(function()
+                            local Http = game:GetService("HttpService")
+                            local Ok, Raw = pcall(function()
+                                return game:HttpGet(("https://games.roblox.com/v1/games/%d/servers/Public?sortOrder=Asc&limit=50"):format(game.PlaceId))
+                            end)
+                            if not Ok then return end
+                            local OkD, Data = pcall(Http.JSONDecode, Http, Raw)
+                            if not (OkD and Data and typeof(Data.data) == "table") then return end
+                            for _, Srv in ipairs(Data.data) do
+                                if Srv.id ~= game.JobId and (Srv.playing or 0) < (Srv.maxPlayers or 0) then
+                                    game:GetService("TeleportService"):TeleportToPlaceInstance(game.PlaceId, Srv.id, Players.LocalPlayer)
+                                    return
+                                end
+                            end
+                        end)
+                    end,
+                },
+            }
+            for i, Act in ipairs(Actions) do
+                MakeQuickBtn(Grid, tostring(Act.Text or "Action"), i, false, Act.Func)
+            end
+            MakeQuickBtn(GbQuick.Container, "Minimize to pill", 99, true, function()
+                Window:Minimize()
+            end)
+        end
 
         local VerText = tostring(Info.Version or WindowInfo.Version or "v1.0")
         GbNews:AddLabel("<b>" .. VerText .. "</b>")
