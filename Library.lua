@@ -15406,7 +15406,7 @@ function Library:CreateWindow(WindowInfo)
         SideActivePill.Visible = SidebarShown and (Library.ActiveTab ~= nil)
         if Side then
             CurrentTabLabel.AnchorPoint = Vector2.new(0, 0.5)
-            CurrentTabLabel.Position = UDim2.fromOffset(SideContentX + 2, HeaderRowHeight / 2)
+            CurrentTabLabel.Position = UDim2.fromOffset(SideContentX + 2, 26)
             CurrentTabLabel.Size = UDim2.new(1, -SideContentX - 152, 0, 28)
             CurrentTabLabel.TextSize = 16
             CurrentTabLabel.TextColor3 = GetSchemeValue("FontColor")
@@ -15414,7 +15414,7 @@ function Library:CreateWindow(WindowInfo)
             SearchBox.Visible = not WindowInfo.DisableSearch
             SearchHint.Visible = false
             SearchPadding.PaddingRight = UDim.new(0, 8)
-            SearchBox.Position = UDim2.new(1, -WindowPadding, 0, HeaderRowHeight / 2)
+            SearchBox.Position = UDim2.new(1, -WindowPadding, 0, 26)
             SearchBox.Size = UDim2.fromOffset(128, 30)
             SearchBox.Parent = TopBar
             if MinimizeButton then MinimizeButton.Visible = false end
@@ -15459,7 +15459,7 @@ function Library:CreateWindow(WindowInfo)
             TabsPadding.PaddingBottom = UDim.new(0, 0)
         end
         local Left = if SidebarShown then HeaderRightX else WindowPadding + (if IconRail.Visible then RailWidth + 1 else 0)
-        local NavigationTop = if Side then (HeaderRowHeight + 6) elseif IconRail.Visible then (HeaderRowHeight + 10) else ContentTop
+        local NavigationTop = if Side then 52 elseif IconRail.Visible then (HeaderRowHeight + 10) else ContentTop
         local EffBottom = if Side then 10 else BottomInset
         Container.Position = UDim2.fromOffset(Left, NavigationTop)
         Container.Size = UDim2.new(1, -Left - WindowPadding, 1, -NavigationTop - EffBottom)
@@ -16909,8 +16909,8 @@ function Library:CreateWindow(WindowInfo)
                 Parent = BoxHolder,
             })
             New("UIPadding", {
-                PaddingBottom = UDim.new(0, 4),
-                PaddingTop = UDim.new(0, 4),
+                PaddingBottom = UDim.new(0, 0),
+                PaddingTop = UDim.new(0, 0),
                 Parent = BoxHolder,
             })
 
@@ -17426,6 +17426,36 @@ function Library:CreateWindow(WindowInfo)
                 local IsHeaderLevel = if IconRail.Visible then ParentTab ~= nil else ParentTab == nil
                 _TabEntry.Underline.Visible = Selected and WindowInfo.TabLayout == "Top" and IsHeaderLevel
             end
+            if Tab.SideChildren and #Tab.SideChildren > 0 then
+                local IsChildActive = false
+                for _, c in ipairs(Tab.SideChildren) do
+                    if Library.ActiveTab == c then IsChildActive = true break end
+                end
+                if Tab.SideChildHolder then
+                    Tab.SideChildHolder.Visible = Selected or IsChildActive
+                end
+            elseif Tab.SideParent and Tab.SideParent.SideChildHolder then
+                local AnyChild = Selected
+                if not AnyChild then
+                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                        if c ~= Tab and c.Selected then AnyChild = true break end
+                    end
+                end
+                Tab.SideParent.SideChildHolder.Visible = AnyChild
+            end
+            if Tab.SideParent and Tab.SideParent.SideChildHolder and not Selected then
+                --// When leaving a child tab for an unrelated tab, collapse group cleanly after a tick
+                task.defer(function()
+                    local Act = Library.ActiveTab
+                    local Keep = (Act == Tab.SideParent)
+                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                        if Act == c then Keep = true break end
+                    end
+                    if Tab.SideParent.SideChildHolder then
+                        Tab.SideParent.SideChildHolder.Visible = Keep
+                    end
+                end)
+            end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = Pill and 0 or 1,
             }):Play()
@@ -17628,6 +17658,90 @@ function Library:CreateWindow(WindowInfo)
             end
 
             return SubTab
+        end
+
+        --// Expandable nested sidebar sub-tabs (BigFroot "Farm -> Farm / Bosses" tree)
+        function Tab:AddSidebarTab(Info)
+            if typeof(Info) == "string" then
+                Info = { Name = Info }
+            end
+            Info = table.clone(Info or {})
+            Info.Category = Category
+            Info.SideChildOf = Tab
+            if not Tab.SideChildren then
+                Tab.SideChildren = {}
+                local ParentList = TabButton.Parent
+                local ChildHolder = New("Frame", {
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    ClipsDescendants = true,
+                    LayoutOrder = TabButton.LayoutOrder,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
+                    Parent = ParentList,
+                })
+                New("UIListLayout", {
+                    Padding = UDim.new(0, 1),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Parent = ChildHolder,
+                })
+                New("UIPadding", {
+                    PaddingLeft = UDim.new(0, 16),
+                    PaddingTop = UDim.new(0, 1),
+                    PaddingBottom = UDim.new(0, 3),
+                    Parent = ChildHolder,
+                })
+                Tab.SideChildHolder = ChildHolder
+            end
+
+            --// Put child tab cleanly inside ChildHolder with indented style
+            local ChildTab = Window:AddTab(Info)
+            if ChildTab and ChildTab.Button then
+                ChildTab.Button.Parent = Tab.SideChildHolder
+                ChildTab.Button.Size = UDim2.new(1, 0, 0, 28)
+                ChildTab.Button.LayoutOrder = #Tab.SideChildren + 1
+                for _, d in ipairs(ChildTab.Button:GetDescendants()) do
+                    if d:IsA("ImageLabel") then d.Size = UDim2.fromOffset(14, 14) end
+                    if d:IsA("TextLabel") then d.TextSize = 13 end
+                end
+            end
+            ChildTab.SideParent = Tab
+            table.insert(Tab.SideChildren, ChildTab)
+
+            local function SyncChildrenVis()
+                if not Tab.SideChildHolder then return end
+                local Active = Library.ActiveTab
+                local ShouldShow = (Active == Tab)
+                if not ShouldShow then
+                    for _, c in ipairs(Tab.SideChildren) do
+                        if Active == c then ShouldShow = true break end
+                    end
+                end
+                Tab.SideChildHolder.Visible = ShouldShow
+                --// Keep parent icon rose when one of its children is active
+                if TabIcon and ShouldShow then
+                    TabIcon.ImageColor3 = GetSchemeValue("AccentColor")
+                end
+            end
+            local OrigShow = ChildTab.Show
+            function ChildTab:Show()
+                if Tab.SideChildHolder then Tab.SideChildHolder.Visible = true end
+                OrigShow(ChildTab)
+                SyncChildrenVis()
+                task.defer(function()
+                    if ChildTab.SetSelected then ChildTab:SetSelected(true) end
+                end)
+            end
+            local OrigParentShow = Tab.Show
+            function Tab:Show()
+                if Tab.SideChildren and #Tab.SideChildren > 0 then
+                    Tab.SideChildHolder.Visible = true
+                    Tab.SideChildren[1]:Show()
+                    return
+                end
+                OrigParentShow(Tab)
+            end
+            return ChildTab
         end
 
         function Tab:SetVisible(Visible: boolean)
@@ -18237,6 +18351,36 @@ function Library:CreateWindow(WindowInfo)
             if KeyTabEntry and KeyTabEntry.Underline then
                 KeyTabEntry.Underline.Visible = Selected and WindowInfo.TabLayout == "Top" and not IconRail.Visible
             end
+            if Tab.SideChildren and #Tab.SideChildren > 0 then
+                local IsChildActive = false
+                for _, c in ipairs(Tab.SideChildren) do
+                    if Library.ActiveTab == c then IsChildActive = true break end
+                end
+                if Tab.SideChildHolder then
+                    Tab.SideChildHolder.Visible = Selected or IsChildActive
+                end
+            elseif Tab.SideParent and Tab.SideParent.SideChildHolder then
+                local AnyChild = Selected
+                if not AnyChild then
+                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                        if c ~= Tab and c.Selected then AnyChild = true break end
+                    end
+                end
+                Tab.SideParent.SideChildHolder.Visible = AnyChild
+            end
+            if Tab.SideParent and Tab.SideParent.SideChildHolder and not Selected then
+                --// When leaving a child tab for an unrelated tab, collapse group cleanly after a tick
+                task.defer(function()
+                    local Act = Library.ActiveTab
+                    local Keep = (Act == Tab.SideParent)
+                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                        if Act == c then Keep = true break end
+                    end
+                    if Tab.SideParent.SideChildHolder then
+                        Tab.SideParent.SideChildHolder.Visible = Keep
+                    end
+                end)
+            end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = Pill and 0 or 1,
             }):Play()
@@ -18391,6 +18535,90 @@ function Library:CreateWindow(WindowInfo)
             end
         end
 
+        --// Expandable nested sidebar sub-tabs (BigFroot "Farm -> Farm / Bosses" tree)
+        function Tab:AddSidebarTab(Info)
+            if typeof(Info) == "string" then
+                Info = { Name = Info }
+            end
+            Info = table.clone(Info or {})
+            Info.Category = Category
+            Info.SideChildOf = Tab
+            if not Tab.SideChildren then
+                Tab.SideChildren = {}
+                local ParentList = TabButton.Parent
+                local ChildHolder = New("Frame", {
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    ClipsDescendants = true,
+                    LayoutOrder = TabButton.LayoutOrder,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
+                    Parent = ParentList,
+                })
+                New("UIListLayout", {
+                    Padding = UDim.new(0, 1),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Parent = ChildHolder,
+                })
+                New("UIPadding", {
+                    PaddingLeft = UDim.new(0, 16),
+                    PaddingTop = UDim.new(0, 1),
+                    PaddingBottom = UDim.new(0, 3),
+                    Parent = ChildHolder,
+                })
+                Tab.SideChildHolder = ChildHolder
+            end
+
+            --// Put child tab cleanly inside ChildHolder with indented style
+            local ChildTab = Window:AddTab(Info)
+            if ChildTab and ChildTab.Button then
+                ChildTab.Button.Parent = Tab.SideChildHolder
+                ChildTab.Button.Size = UDim2.new(1, 0, 0, 28)
+                ChildTab.Button.LayoutOrder = #Tab.SideChildren + 1
+                for _, d in ipairs(ChildTab.Button:GetDescendants()) do
+                    if d:IsA("ImageLabel") then d.Size = UDim2.fromOffset(14, 14) end
+                    if d:IsA("TextLabel") then d.TextSize = 13 end
+                end
+            end
+            ChildTab.SideParent = Tab
+            table.insert(Tab.SideChildren, ChildTab)
+
+            local function SyncChildrenVis()
+                if not Tab.SideChildHolder then return end
+                local Active = Library.ActiveTab
+                local ShouldShow = (Active == Tab)
+                if not ShouldShow then
+                    for _, c in ipairs(Tab.SideChildren) do
+                        if Active == c then ShouldShow = true break end
+                    end
+                end
+                Tab.SideChildHolder.Visible = ShouldShow
+                --// Keep parent icon rose when one of its children is active
+                if TabIcon and ShouldShow then
+                    TabIcon.ImageColor3 = GetSchemeValue("AccentColor")
+                end
+            end
+            local OrigShow = ChildTab.Show
+            function ChildTab:Show()
+                if Tab.SideChildHolder then Tab.SideChildHolder.Visible = true end
+                OrigShow(ChildTab)
+                SyncChildrenVis()
+                task.defer(function()
+                    if ChildTab.SetSelected then ChildTab:SetSelected(true) end
+                end)
+            end
+            local OrigParentShow = Tab.Show
+            function Tab:Show()
+                if Tab.SideChildren and #Tab.SideChildren > 0 then
+                    Tab.SideChildHolder.Visible = true
+                    Tab.SideChildren[1]:Show()
+                    return
+                end
+                OrigParentShow(Tab)
+            end
+            return ChildTab
+        end
+
         function Tab:SetVisible(Visible: boolean)
             TabButton.Visible = Visible
 
@@ -18533,6 +18761,36 @@ function Library:CreateWindow(WindowInfo)
             if CustomTabEntry and CustomTabEntry.Underline then
                 CustomTabEntry.Underline.Visible = Selected and WindowInfo.TabLayout == "Top" and not IconRail.Visible
             end
+            if Tab.SideChildren and #Tab.SideChildren > 0 then
+                local IsChildActive = false
+                for _, c in ipairs(Tab.SideChildren) do
+                    if Library.ActiveTab == c then IsChildActive = true break end
+                end
+                if Tab.SideChildHolder then
+                    Tab.SideChildHolder.Visible = Selected or IsChildActive
+                end
+            elseif Tab.SideParent and Tab.SideParent.SideChildHolder then
+                local AnyChild = Selected
+                if not AnyChild then
+                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                        if c ~= Tab and c.Selected then AnyChild = true break end
+                    end
+                end
+                Tab.SideParent.SideChildHolder.Visible = AnyChild
+            end
+            if Tab.SideParent and Tab.SideParent.SideChildHolder and not Selected then
+                --// When leaving a child tab for an unrelated tab, collapse group cleanly after a tick
+                task.defer(function()
+                    local Act = Library.ActiveTab
+                    local Keep = (Act == Tab.SideParent)
+                    for _, c in ipairs(Tab.SideParent.SideChildren or {}) do
+                        if Act == c then Keep = true break end
+                    end
+                    if Tab.SideParent.SideChildHolder then
+                        Tab.SideParent.SideChildHolder.Visible = Keep
+                    end
+                end)
+            end
             TweenService:Create(TabButton, Library.TweenInfo, {
                 BackgroundTransparency = Pill and 0 or 1,
             }):Play()
@@ -18604,6 +18862,90 @@ function Library:CreateWindow(WindowInfo)
             if not DeferNavigation then
                 SyncSubTabStrips()
             end
+        end
+
+        --// Expandable nested sidebar sub-tabs (BigFroot "Farm -> Farm / Bosses" tree)
+        function Tab:AddSidebarTab(Info)
+            if typeof(Info) == "string" then
+                Info = { Name = Info }
+            end
+            Info = table.clone(Info or {})
+            Info.Category = Category
+            Info.SideChildOf = Tab
+            if not Tab.SideChildren then
+                Tab.SideChildren = {}
+                local ParentList = TabButton.Parent
+                local ChildHolder = New("Frame", {
+                    AutomaticSize = Enum.AutomaticSize.Y,
+                    BackgroundTransparency = 1,
+                    ClipsDescendants = true,
+                    LayoutOrder = TabButton.LayoutOrder,
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
+                    Parent = ParentList,
+                })
+                New("UIListLayout", {
+                    Padding = UDim.new(0, 1),
+                    SortOrder = Enum.SortOrder.LayoutOrder,
+                    Parent = ChildHolder,
+                })
+                New("UIPadding", {
+                    PaddingLeft = UDim.new(0, 16),
+                    PaddingTop = UDim.new(0, 1),
+                    PaddingBottom = UDim.new(0, 3),
+                    Parent = ChildHolder,
+                })
+                Tab.SideChildHolder = ChildHolder
+            end
+
+            --// Put child tab cleanly inside ChildHolder with indented style
+            local ChildTab = Window:AddTab(Info)
+            if ChildTab and ChildTab.Button then
+                ChildTab.Button.Parent = Tab.SideChildHolder
+                ChildTab.Button.Size = UDim2.new(1, 0, 0, 28)
+                ChildTab.Button.LayoutOrder = #Tab.SideChildren + 1
+                for _, d in ipairs(ChildTab.Button:GetDescendants()) do
+                    if d:IsA("ImageLabel") then d.Size = UDim2.fromOffset(14, 14) end
+                    if d:IsA("TextLabel") then d.TextSize = 13 end
+                end
+            end
+            ChildTab.SideParent = Tab
+            table.insert(Tab.SideChildren, ChildTab)
+
+            local function SyncChildrenVis()
+                if not Tab.SideChildHolder then return end
+                local Active = Library.ActiveTab
+                local ShouldShow = (Active == Tab)
+                if not ShouldShow then
+                    for _, c in ipairs(Tab.SideChildren) do
+                        if Active == c then ShouldShow = true break end
+                    end
+                end
+                Tab.SideChildHolder.Visible = ShouldShow
+                --// Keep parent icon rose when one of its children is active
+                if TabIcon and ShouldShow then
+                    TabIcon.ImageColor3 = GetSchemeValue("AccentColor")
+                end
+            end
+            local OrigShow = ChildTab.Show
+            function ChildTab:Show()
+                if Tab.SideChildHolder then Tab.SideChildHolder.Visible = true end
+                OrigShow(ChildTab)
+                SyncChildrenVis()
+                task.defer(function()
+                    if ChildTab.SetSelected then ChildTab:SetSelected(true) end
+                end)
+            end
+            local OrigParentShow = Tab.Show
+            function Tab:Show()
+                if Tab.SideChildren and #Tab.SideChildren > 0 then
+                    Tab.SideChildHolder.Visible = true
+                    Tab.SideChildren[1]:Show()
+                    return
+                end
+                OrigParentShow(Tab)
+            end
+            return ChildTab
         end
 
         function Tab:SetVisible(Visible: boolean)
@@ -19265,75 +19607,137 @@ function Library:CreateWindow(WindowInfo)
             StopWindowToggleTweens()
             CancelScaleTween()
 
+            --// Zero-layout-storm GPU-cheap MorphProxy (1 empty rectangle instead of scaling 3,500 descendants!)
             local RestScale = math.max(Library.DPIScale, 0.01)
-            local MiniScale = RestScale * 0.04
             local IslandInst = Library.Island
             local IslandScale = IslandInst and IslandInst:FindFirstChildOfClass("UIScale")
-            local HasPill = (IslandInst ~= nil and IslandInst.Visible and ScreenGui ~= nil)
-            local function PillTargetPos()
-                local W = MainFrame.Size.X.Offset
-                local H = MainFrame.Size.Y.Offset
-                local ParentAbs = ScreenGui.AbsolutePosition
-                local PillCenter = (IslandInst.AbsolutePosition + IslandInst.AbsoluteSize * 0.5) - ParentAbs
-                return UDim2.fromOffset(PillCenter.X - W * MiniScale * 0.5, PillCenter.Y - H * MiniScale * 0.5)
+            local HasPill = (IslandInst ~= nil and IslandInst.Visible and OverlayScreenGui ~= nil)
+            local MorphProxy = OverlayScreenGui and OverlayScreenGui:FindFirstChild("FluffyMorphProxy")
+            if OverlayScreenGui and not MorphProxy then
+                MorphProxy = New("Frame", {
+                    Name = "FluffyMorphProxy",
+                    BackgroundColor3 = "SurfaceColor",
+                    BackgroundTransparency = 1,
+                    BorderSizePixel = 0,
+                    Visible = false,
+                    ZIndex = 90,
+                    Parent = OverlayScreenGui,
+                })
+                New("UICorner", { CornerRadius = UDim.new(0, 12), Parent = MorphProxy })
             end
             local function PulsePill(PeakScale: number, Duration: number)
                 if not IslandScale then return end
-                TweenService:Create(IslandScale, TweenInfo.new(Duration * 0.45, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+                TweenService:Create(IslandScale, TweenInfo.new(Duration * 0.42, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
                     Scale = PeakScale,
                 }):Play()
-                task.delay(Duration * 0.45, function()
+                task.delay(Duration * 0.42, function()
                     if IslandScale and IslandScale.Parent then
-                        TweenService:Create(IslandScale, TweenInfo.new(Duration * 0.55, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+                        TweenService:Create(IslandScale, TweenInfo.new(Duration * 0.58, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
                             Scale = 1.0,
                         }):Play()
                     end
                 end)
             end
+            local function WindowRect()
+                local W = MainFrame.Size.X.Offset * RestScale
+                local H = MainFrame.Size.Y.Offset * RestScale
+                local OV = OverlayScreenGui.AbsolutePosition
+                local AbsPos
+                if MainFrame.Visible then
+                    AbsPos = MainFrame.AbsolutePosition - OV
+                else
+                    local VP = OverlayScreenGui.AbsoluteSize
+                    AbsPos = Vector2.new(
+                        OpenPosition.X.Scale * VP.X + OpenPosition.X.Offset - OV.X,
+                        OpenPosition.Y.Scale * VP.Y + OpenPosition.Y.Offset - OV.Y
+                    )
+                end
+                return UDim2.fromOffset(AbsPos.X, AbsPos.Y), UDim2.fromOffset(W, H)
+            end
+            local function PillRect()
+                local OV = OverlayScreenGui.AbsolutePosition
+                local P = IslandInst.AbsolutePosition - OV
+                local S = IslandInst.AbsoluteSize
+                return UDim2.fromOffset(P.X, P.Y), UDim2.fromOffset(S.X, S.Y)
+            end
 
             if Library.Toggled then
-                ScreenGui.Enabled = true
-                MainFrame.ClipsDescendants = true
-                if HasPill then
-                    MainFrame.Position = PillTargetPos()
-                    MainScale.Scale = MiniScale
-                    PulsePill(0.92, 0.24)
-                else
-                    MainFrame.Position = OpenPosition + UDim2.fromOffset(0, 10)
-                    MainScale.Scale = RestScale * 0.92
-                end
-                MainFrame.Visible = true
-                local PopInfo = TweenInfo.new(0.38, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
-                TogglePosTween = TweenService:Create(MainFrame, PopInfo, { Position = OpenPosition })
-                ToggleScaleTween = TweenService:Create(MainScale, PopInfo, { Scale = RestScale })
-                TogglePosTween.Completed:Once(function()
-                    if ToggleAnimToken == MyToken and Library.Toggled then
-                        MainFrame.ClipsDescendants = false
+                MainScale.Scale = RestScale
+                MainFrame.Position = OpenPosition
+                if HasPill and MorphProxy then
+                    local PPos, PSize = PillRect()
+                    local WPos, WSize = WindowRect()
+                    local Corner = MorphProxy:FindFirstChildOfClass("UICorner")
+                    MorphProxy.BackgroundColor3 = GetSchemeValue("SurfaceColor")
+                    MorphProxy.Position = PPos
+                    MorphProxy.Size = PSize
+                    MorphProxy.BackgroundTransparency = 0.08
+                    if Corner then Corner.CornerRadius = UDim.new(0, 15) end
+                    MorphProxy.Visible = true
+                    PulsePill(0.93, 0.22)
+
+                    local MorphIn = TweenInfo.new(0.22, Enum.EasingStyle.Exponential, Enum.EasingDirection.Out)
+                    TogglePosTween = TweenService:Create(MorphProxy, MorphIn, {
+                        Position = WPos,
+                        Size = WSize,
+                        BackgroundTransparency = 0.04,
+                    })
+                    if Corner then
+                        TweenService:Create(Corner, MorphIn, { CornerRadius = UDim.new(0, WindowInfo.CornerRadius) }):Play()
                     end
-                end)
-                TogglePosTween:Play()
-                ToggleScaleTween:Play()
-            else
-                if MainScale.Scale > RestScale * 0.8 then
-                    OpenPosition = MainFrame.Position
-                end
-                if HasPill then
-                    MainFrame.ClipsDescendants = true
-                    local SuckInfo = TweenInfo.new(0.28, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
-                    TogglePosTween = TweenService:Create(MainFrame, SuckInfo, { Position = PillTargetPos() })
-                    ToggleScaleTween = TweenService:Create(MainScale, SuckInfo, { Scale = MiniScale })
                     TogglePosTween.Completed:Once(function()
-                        if ToggleAnimToken == MyToken and not Library.Toggled then
-                            MainFrame.Visible = false
-                            ScreenGui.Enabled = false
-                            MainFrame.ClipsDescendants = false
-                            MainFrame.Position = OpenPosition
-                            MainScale.Scale = RestScale
-                            PulsePill(1.09, 0.26)
+                        if ToggleAnimToken == MyToken and Library.Toggled then
+                            ScreenGui.Enabled = true
+                            MainFrame.Visible = true
+                            local Fade = TweenService:Create(MorphProxy, TweenInfo.new(0.11, Enum.EasingStyle.Sine, Enum.EasingDirection.Out), {
+                                BackgroundTransparency = 1,
+                            })
+                            Fade.Completed:Once(function()
+                                if ToggleAnimToken == MyToken then MorphProxy.Visible = false end
+                            end)
+                            Fade:Play()
                         end
                     end)
                     TogglePosTween:Play()
-                    ToggleScaleTween:Play()
+                else
+                    ScreenGui.Enabled = true
+                    MainFrame.Visible = true
+                end
+            else
+                if MainFrame.Visible then
+                    OpenPosition = MainFrame.Position
+                end
+                if HasPill and MorphProxy then
+                    local WPos, WSize = WindowRect()
+                    local PPos, PSize = PillRect()
+                    local Corner = MorphProxy:FindFirstChildOfClass("UICorner")
+                    MorphProxy.BackgroundColor3 = GetSchemeValue("SurfaceColor")
+                    MorphProxy.Position = WPos
+                    MorphProxy.Size = WSize
+                    MorphProxy.BackgroundTransparency = 0.04
+                    if Corner then Corner.CornerRadius = UDim.new(0, WindowInfo.CornerRadius) end
+                    MorphProxy.Visible = true
+
+                    --// Hide heavy 3,500-descendant window immediately so morph runs locked 60-240 FPS
+                    MainFrame.Visible = false
+                    ScreenGui.Enabled = false
+
+                    local MorphOut = TweenInfo.new(0.22, Enum.EasingStyle.Cubic, Enum.EasingDirection.InOut)
+                    TogglePosTween = TweenService:Create(MorphProxy, MorphOut, {
+                        Position = PPos,
+                        Size = PSize,
+                        BackgroundTransparency = 0.35,
+                    })
+                    if Corner then
+                        TweenService:Create(Corner, MorphOut, { CornerRadius = UDim.new(0, 15) }):Play()
+                    end
+                    TogglePosTween.Completed:Once(function()
+                        if ToggleAnimToken == MyToken and not Library.Toggled then
+                            MorphProxy.Visible = false
+                            PulsePill(1.09, 0.24)
+                        end
+                    end)
+                    TogglePosTween:Play()
                 else
                     MainFrame.Visible = false
                     ScreenGui.Enabled = false
