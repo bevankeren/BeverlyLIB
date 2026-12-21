@@ -287,19 +287,19 @@ local Library = {
     --// FontMedium and FontBold are derived from these when a theme omits them
     IsLightTheme = false,
     Scheme = {
-        BackgroundColor = Color3.fromRGB(14, 11, 10),
-        MainColor = Color3.fromRGB(31, 25, 23),
-        SurfaceColor = Color3.fromRGB(21, 17, 16),
-        HoverColor = Color3.fromRGB(41, 33, 30),
-        InlineColor = Color3.fromRGB(51, 41, 38),
-        ToggleOffColor = Color3.fromRGB(31, 25, 23),
-        AccentColor = Color3.fromRGB(255, 122, 48),
-        OutlineColor = Color3.fromRGB(51, 41, 38),
-        FontColor = Color3.fromRGB(242, 236, 232),
-        MutedFontColor = Color3.fromRGB(150, 138, 132),
+        BackgroundColor = Color3.fromRGB(13, 11, 12),
+        MainColor = Color3.fromRGB(30, 25, 28),
+        SurfaceColor = Color3.fromRGB(20, 17, 19),
+        HoverColor = Color3.fromRGB(39, 32, 36),
+        InlineColor = Color3.fromRGB(50, 41, 46),
+        ToggleOffColor = Color3.fromRGB(30, 25, 28),
+        AccentColor = Color3.fromRGB(232, 121, 155),
+        OutlineColor = Color3.fromRGB(50, 41, 46),
+        FontColor = Color3.fromRGB(241, 236, 238),
+        MutedFontColor = Color3.fromRGB(147, 136, 141),
         Font = Font.new("rbxasset://fonts/families/Roboto.json", Enum.FontWeight.Regular),
 
-        RedColor = Color3.fromRGB(255, 86, 86),
+        RedColor = Color3.fromRGB(242, 92, 108),
         DestructiveColor = Color3.fromRGB(210, 48, 56),
         DarkColor = Color3.new(0, 0, 0),
         WhiteColor = Color3.new(1, 1, 1),
@@ -390,7 +390,7 @@ local Templates = {
     Window = {
         Title = "Fluffy Hub",
         Footer = "",
-        ScriptStatus = true,
+        ScriptStatus = false,
         ScriptHeartbeatTimeout = 6,
         IconRail = true,
         AdaptiveColumns = true,
@@ -8371,14 +8371,14 @@ do
                 Checkbox.BackgroundColor3 = GetSchemeValue(Fill)
                 Checkbox.BackgroundTransparency = 0.45
                 CheckboxStroke.Color = GetSchemeValue(Edge)
-                CheckboxStroke.Transparency = 0.5
+                CheckboxStroke.Transparency = if RenderAsSwitch then 1 else 0.5
 
                 return
             end
 
             local Hovering = Interaction.IsHovering()
-            local RestTextAlpha = if Toggle.Risky then 0.16 else 0.28
-            local HoverTextAlpha = if Toggle.Risky then 0.04 else 0.08
+            local RestTextAlpha = if Toggle.Risky then 0.12 else 0.06
+            local HoverTextAlpha = 0
 
             TweenService:Create(Button, Library.HoverTweenInfo, {
                 BackgroundTransparency = Hovering and 0.52 or 1,
@@ -8392,7 +8392,7 @@ do
             }):Play()
             TweenService:Create(CheckboxStroke, Library.HoverTweenInfo, {
                 Color = if not Toggle.Value and Hovering then Library:GetLighterColor(Library.Scheme.OutlineColor) else GetSchemeValue(Edge),
-                Transparency = if Toggle.Value then 0.1 else 0.2,
+                Transparency = if RenderAsSwitch then 1 elseif Toggle.Value then 0.1 else 0.2,
             }):Play()
         end
 
@@ -8620,15 +8620,15 @@ do
 
         local Box = New("TextBox", {
             AnchorPoint = Vector2.new(0, 1),
-            BackgroundColor3 = "BackgroundColor",
+            BackgroundColor3 = "MainColor",
             ClearTextOnFocus = not Input.Disabled and Input.ClearTextOnFocus,
             PlaceholderText = Input.Placeholder,
             PlaceholderColor3 = "MutedFontColor",
             Position = UDim2.fromScale(0, 1),
-            Size = UDim2.new(1, 0, 0, 26),
+            Size = UDim2.new(1, 0, 0, 28),
             Text = Input.Value,
             TextEditable = not Input.Disabled,
-            TextSize = 12,
+            TextSize = 13,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
             Parent = Holder,
@@ -8642,7 +8642,7 @@ do
 
         local BoxStroke = New("UIStroke", {
             Color = "OutlineColor",
-            Transparency = 0.22,
+            Transparency = 1,
             Parent = Box,
         })
 
@@ -8696,12 +8696,12 @@ do
                 return
             end
 
-            Label.TextTransparency = Input.Disabled and 0.56 or 0.14
+            Label.TextTransparency = Input.Disabled and 0.56 or 0.08
             Box.TextTransparency = Input.Disabled and 0.56 or 0
-            BoxStroke.Transparency = Input.Disabled and 0.55 or 0.22
+            BoxStroke.Transparency = 1
 
-            Box.BackgroundColor3 = Library.Scheme.BackgroundColor
-            Library.Registry[Box].BackgroundColor3 = "BackgroundColor"
+            Box.BackgroundColor3 = Library.Scheme.MainColor
+            Library.Registry[Box].BackgroundColor3 = "MainColor"
         end
 
         function Input:OnChanged(Func)
@@ -8956,6 +8956,8 @@ do
 
             MinusButton = Stepper("-", 2)
             PlusButton = Stepper("+", 3)
+            MinusButton.Visible = false
+            PlusButton.Visible = false
 
             --// The label gets whatever width the value cluster leaves
             local function FitLabel()
@@ -9081,7 +9083,7 @@ do
                 PlusButton.TextTransparency = Slider.Disabled and 0.56 or 0
             end
 
-            TrackStroke.Transparency = Slider.Disabled and 0.55 or 0.22
+            TrackStroke.Transparency = 1
             Fill.BackgroundColor3 = Slider.Disabled and Library.Scheme.OutlineColor or GetModuleAccent()
             Library.Registry[Fill].BackgroundColor3 = Slider.Disabled and "OutlineColor" or "ModuleAccentColor"
         end
@@ -9520,7 +9522,7 @@ do
 
         local DisplayContainer = New("TextButton", {
             AnchorPoint = Vector2.new(0, 1),
-            BackgroundColor3 = "BackgroundColor",
+            BackgroundColor3 = "MainColor",
             Position = UDim2.fromScale(0, 1),
             Size = UDim2.new(1, 0, 0, 26),
             Text = "",
@@ -9587,7 +9589,7 @@ do
 
         local DisplayStroke = New("UIStroke", {
             Color = "OutlineColor",
-            Transparency = 0.22,
+            Transparency = 1,
             Parent = DisplayContainer,
         })
 
@@ -9642,10 +9644,10 @@ do
             Library.Registry[DisplayStroke].Color = if Hovered then "ModuleAccentColor" else "OutlineColor"
             TweenService:Create(DisplayStroke, Library.HoverTweenInfo, {
                 Color = if Hovered then GetModuleAccent() else Library.Scheme.OutlineColor,
-                Transparency = if Hovered then 0.25 else 0.22,
+                Transparency = if Hovered then 0.55 else 1,
             }):Play()
             TweenService:Create(DisplayContainer, Library.HoverTweenInfo, {
-                BackgroundColor3 = if Hovered then Library.Scheme.MainColor else Library.Scheme.BackgroundColor,
+                BackgroundColor3 = if Hovered then Library.Scheme.HoverColor else Library.Scheme.MainColor,
             }):Play()
             TweenService:Create(ArrowImage, Library.HoverTweenInfo, {
                 ImageTransparency = Hovered and 0 or 0.15,
@@ -9746,10 +9748,10 @@ do
                 }):Play()
                 TweenService:Create(DisplayStroke, Library.HoverTweenInfo, {
                     Color = if Active then GetModuleAccent() else Library.Scheme.OutlineColor,
-                    Transparency = if Active then 0.15 else 0.22,
+                    Transparency = if Active then 0.3 else 1,
                 }):Play()
                 TweenService:Create(DisplayContainer, Library.HoverTweenInfo, {
-                    BackgroundColor3 = if Active then Library.Scheme.MainColor else Library.Scheme.BackgroundColor,
+                    BackgroundColor3 = if Active then Library.Scheme.HoverColor else Library.Scheme.MainColor,
                 }):Play()
 
                 if SearchBox then
@@ -13084,16 +13086,16 @@ function Library:CreateWindow(WindowInfo)
     --// Shell layout: header, tab strip, content, pulse, footer
     local WindowPadding = 12
     --// Top: centered command search over content; the icon rail is independent of legacy Side mode.
-    local HeaderRowHeight = 48
+    local HeaderRowHeight = 50
     local TabBarHeight = if Library.IsMobile then 42 else 34
     local HeaderHeight = HeaderRowHeight + TabBarHeight
-    local FooterHeight = 26
-    local StatusHeight = if WindowInfo.ScriptStatus ~= false then 28 else 0
-    local BottomInset = FooterHeight + StatusHeight
-    local SearchWidth = math.max(120, tonumber(WindowInfo.SideTabsWidth) or 180) --// sidebar column width
+    local FooterHeight = if WindowInfo.TabLayout == "Side" then 0 else 26
+    local StatusHeight = if WindowInfo.TabLayout ~= "Side" and WindowInfo.ScriptStatus ~= false then 28 else 0
+    local BottomInset = if WindowInfo.TabLayout == "Side" then 10 else (FooterHeight + StatusHeight)
+    local SearchWidth = math.max(120, tonumber(WindowInfo.SideTabsWidth) or 172) --// sidebar column width
     local SidebarWidth = WindowPadding * 2 + SearchWidth
     local HeaderRightX = SidebarWidth + 12
-    local ContentTop = HeaderHeight + 8
+    local ContentTop = if WindowInfo.TabLayout == "Side" then HeaderRowHeight + 6 else HeaderHeight + 8
     local RailWidth = if WindowInfo.IconRail == false then 0 elseif Library.IsMobile then 42 else 52
 
     --// Grip sits in the footer's corner, inset further as the window corner rounds
@@ -13512,7 +13514,7 @@ function Library:CreateWindow(WindowInfo)
         --// Sidebar panel: lifted smoked column using native left-only corner radii (no overlap seam)
         SidebarPanel = New("Frame", {
             BackgroundColor3 = "SurfaceColor",
-            BackgroundTransparency = 0.12,
+            BackgroundTransparency = 0,
             Size = UDim2.new(0, SidebarWidth, 1, 0),
             Parent = MainFrame,
         })
@@ -13526,35 +13528,35 @@ function Library:CreateWindow(WindowInfo)
         New("Frame", {
             AnchorPoint = Vector2.new(1, 0),
             BackgroundColor3 = "InlineColor",
-            BackgroundTransparency = 0.18,
+            BackgroundTransparency = 1,
             BorderSizePixel = 0,
             Position = UDim2.fromScale(1, 0),
             Size = UDim2.new(0, 1, 1, 0),
             Parent = SidebarPanel,
         })
 
-        --// Profile card at the bottom of the sidebar: avatar headshot, display name, current game
+        --// Profile footer at bottom of sidebar: flat borderless layout with single top hairline
         ProfileCard = New("Frame", {
             AnchorPoint = Vector2.new(0, 1),
-            BackgroundColor3 = "MainColor",
-            Position = UDim2.new(0, WindowPadding, 1, -WindowPadding),
-            Size = UDim2.new(0, SearchWidth, 0, ProfileHeight),
+            BackgroundColor3 = "SurfaceColor",
+            BackgroundTransparency = 1,
+            Position = UDim2.new(0, 0, 1, 0),
+            Size = UDim2.new(1, 0, 0, 62),
             Parent = SidebarPanel,
         })
-        RegisterCorner(New("UICorner", {
-            CornerRadius = UDim.new(0, math.max(0, WindowInfo.CornerRadius - 2)),
-            Parent = ProfileCard,
-        }), false, -2)
-        New("UIStroke", {
-            Color = "OutlineColor",
-            Transparency = 0.25,
+        New("Frame", {
+            BackgroundColor3 = "InlineColor",
+            BackgroundTransparency = 0,
+            BorderSizePixel = 0,
+            Position = UDim2.fromOffset(12, 0),
+            Size = UDim2.new(1, -24, 0, 1),
             Parent = ProfileCard,
         })
         local AvatarImage = New("ImageLabel", {
             AnchorPoint = Vector2.new(0, 0.5),
-            BackgroundColor3 = "BackgroundColor",
-            Position = UDim2.new(0, 8, 0.5, 0),
-            Size = UDim2.fromOffset(36, 36),
+            BackgroundColor3 = "MainColor",
+            Position = UDim2.new(0, 14, 0.5, 0),
+            Size = UDim2.fromOffset(34, 34),
             Parent = ProfileCard,
         })
         New("UICorner", {
@@ -13563,9 +13565,9 @@ function Library:CreateWindow(WindowInfo)
         })
         local ProfileName = New("TextLabel", {
             BackgroundTransparency = 1,
-            FontFace = "FontBold",
-            Position = UDim2.new(0, 52, 0.5, -15),
-            Size = UDim2.new(1, -60, 0, 15),
+            FontFace = "FontMedium",
+            Position = UDim2.new(0, 56, 0.5, -14),
+            Size = UDim2.new(1, -66, 0, 15),
             Text = LocalPlayer.DisplayName,
             TextSize = 13,
             TextTruncate = Enum.TextTruncate.AtEnd,
@@ -13574,11 +13576,11 @@ function Library:CreateWindow(WindowInfo)
         })
         local ProfileGame = New("TextLabel", {
             BackgroundTransparency = 1,
-            FontFace = "FontMedium",
-            Position = UDim2.new(0, 52, 0.5, 1),
-            Size = UDim2.new(1, -60, 0, 14),
+            FontFace = "Font",
+            Position = UDim2.new(0, 56, 0.5, 1),
+            Size = UDim2.new(1, -66, 0, 14),
             Text = "",
-            TextColor3 = "MutedFontColor",
+            TextColor3 = "AccentColor",
             TextSize = 11,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
@@ -13658,9 +13660,9 @@ function Library:CreateWindow(WindowInfo)
             BackgroundTransparency = 1,
             FontFace = "FontBold",
             LayoutOrder = 1,
-            Size = UDim2.new(1, 0, 0, 15),
+            Size = UDim2.new(1, 0, 0, 19),
             Text = WindowInfo.Title,
-            TextSize = 14,
+            TextSize = 17,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
             TextYAlignment = Enum.TextYAlignment.Center,
@@ -13669,12 +13671,12 @@ function Library:CreateWindow(WindowInfo)
 
         VersionLabel = New("TextLabel", {
             BackgroundTransparency = 1,
-            FontFace = "FontMedium",
+            FontFace = "Font",
             LayoutOrder = 2,
-            Size = UDim2.new(1, 0, 0, 11),
+            Size = UDim2.new(1, 0, 0, 13),
             Text = "",
             TextColor3 = "MutedFontColor",
-            TextSize = 10,
+            TextSize = 11,
             TextTruncate = Enum.TextTruncate.AtEnd,
             TextXAlignment = Enum.TextXAlignment.Left,
             Visible = false,
@@ -13851,7 +13853,7 @@ function Library:CreateWindow(WindowInfo)
         })
         local SearchBoxStroke = New("UIStroke", {
             Color = "OutlineColor",
-            Transparency = 0.28,
+            Transparency = 1,
             Parent = SearchBox,
         })
         SearchHint = New("TextLabel", {
@@ -13893,7 +13895,7 @@ function Library:CreateWindow(WindowInfo)
             Library.Registry[SearchBoxStroke].Color = "OutlineColor"
             TweenService:Create(SearchBoxStroke, Library.HoverTweenInfo, {
                 Color = Library.Scheme.OutlineColor,
-                Transparency = 0.28,
+                Transparency = 1,
             }):Play()
             TweenService:Create(SearchBox, Library.HoverTweenInfo, {
                 BackgroundColor3 = GetSchemeValue("SurfaceColor"),
@@ -14954,18 +14956,18 @@ function Library:CreateWindow(WindowInfo)
         WindowInfo.BackgroundImage = Image
     end
 
-    --// Muted text left of the badge; nil hides it
+    --// Muted text left of the badge; nil hides it (hidden in clean Side layout)
     function Window:SetUsername(Username: string?)
         WindowInfo.Username = Username
         UsernameLabel.Text = Username or ""
-        UsernameLabel.Visible = typeof(Username) == "string" and Username ~= ""
+        UsernameLabel.Visible = (WindowInfo.TabLayout ~= "Side") and typeof(Username) == "string" and Username ~= ""
     end
 
-    --// Filled pill at the far right of the header (e.g. a tier or build name); nil hides it
+    --// Filled pill at the far right of the header; nil hides it (hidden in clean Side layout)
     function Window:SetBadge(Badge: string?)
         WindowInfo.Badge = Badge
         BadgeLabel.Text = Badge or ""
-        BadgeLabel.Visible = typeof(Badge) == "string" and Badge ~= ""
+        BadgeLabel.Visible = (WindowInfo.TabLayout ~= "Side") and typeof(Badge) == "string" and Badge ~= ""
     end
 
     function Window:SetFooter(Footer: string)
@@ -15186,7 +15188,7 @@ function Library:CreateWindow(WindowInfo)
         Entry.Button.Size = if Side then UDim2.new(1, 0, 0, TabBarHeight) else UDim2.fromOffset(0, TabBarHeight - 4)
         if Entry.Bar then
             Entry.Bar.Visible = Side
-            Entry.Padding.PaddingLeft = UDim.new(0, if Side then 2 else 11)
+            Entry.Padding.PaddingLeft = UDim.new(0, if Side then 0 else 11)
         end
         if Entry.Refresh then
             Entry.Refresh()
@@ -15214,37 +15216,42 @@ function Library:CreateWindow(WindowInfo)
         Layout = if typeof(Layout) == "string" and string.lower(Layout) == "side" then "Side" else "Top"
         WindowInfo.TabLayout = Layout
 
-        --// Side column starts a gap below the header so the first button's outline isn't clipped
-        local SideTop = HeaderHeight + 8
+        local SideTop = HeaderRowHeight + 12
         local Side = Layout == "Side"
         local SidebarShown = Side and not Window.SidebarHidden
         SidebarPanel.Visible = SidebarShown
         IconRail.Visible = not Side and RailWidth > 0 and not Window.SidebarHidden
         HeaderDivider.Visible = not Side
-        --// The profile card takes the footer's left corner while the sidebar is showing
         ProfileCard.Visible = WindowInfo.ShowProfile ~= false
-        FooterLeftLabel.Visible = not (SidebarShown and ProfileCard.Visible)
+        FooterLeftLabel.Visible = not Side and not (SidebarShown and ProfileCard.Visible)
+        FooterRightLabel.Visible = not Side
+        FooterLabel.Visible = not Side
+        UsernameLabel.Visible = not Side and typeof(WindowInfo.Username) == "string" and WindowInfo.Username ~= ""
+        BadgeLabel.Visible = not Side and typeof(WindowInfo.Badge) == "string" and WindowInfo.Badge ~= ""
         FolderButton.Parent = if Side then TopBar else RightWrapper
         local SideContentX = if SidebarShown then HeaderRightX else WindowPadding
         if Side then
-            FolderButton.Position = UDim2.fromOffset(SideContentX, HeaderRowHeight / 2)
-            FolderButton.Size = UDim2.fromOffset(32, 32)
-            TabPicker.Position = UDim2.fromOffset(SideContentX + 40, HeaderRowHeight / 2)
-            TabPickerMenu.Position = UDim2.fromOffset(SideContentX + 40, HeaderRowHeight / 2 + 22)
-            CurrentTabLabel.Position = UDim2.fromOffset(SideContentX + 2, HeaderRowHeight - 4)
-            CurrentTabLabel.Size = UDim2.new(1, -SideContentX - WindowPadding - 2, 0, 24)
-            local SearchHeight = if Library.IsMobile then 40 else 32
-            SearchBox.Visible = SidebarShown and not WindowInfo.DisableSearch
+            CurrentTabLabel.AnchorPoint = Vector2.new(0, 0.5)
+            CurrentTabLabel.Position = UDim2.fromOffset(SideContentX + 2, HeaderRowHeight / 2)
+            CurrentTabLabel.Size = UDim2.new(1, -SideContentX - 188, 0, 28)
+            CurrentTabLabel.TextSize = 16
+            CurrentTabLabel.TextColor3 = GetSchemeValue("FontColor")
+            SearchBox.AnchorPoint = Vector2.new(1, 0.5)
+            SearchBox.Visible = not WindowInfo.DisableSearch
             SearchHint.Visible = false
             SearchPadding.PaddingRight = UDim.new(0, 8)
-            SearchBox.Position = UDim2.fromOffset(WindowPadding, HeaderRowHeight)
-            SearchBox.Size = UDim2.fromOffset(SearchWidth, SearchHeight)
+            SearchBox.Position = UDim2.new(1, -WindowPadding - 36, 0, HeaderRowHeight / 2)
+            SearchBox.Size = UDim2.fromOffset(124, 30)
+            SearchBox.Parent = TopBar
         else
             local ButtonSize = if Library.IsMobile then 40 else 28
             FolderButton.Size = UDim2.fromOffset(ButtonSize, ButtonSize)
+            CurrentTabLabel.AnchorPoint = Vector2.zero
+            CurrentTabLabel.TextSize = 13
+            SearchBox.AnchorPoint = Vector2.zero
         end
-        FolderButton.Visible = Side or Library.QuickConfigProvider ~= nil
-        TabPicker.Visible = Side
+        FolderButton.Visible = (not Side) and (Library.QuickConfigProvider ~= nil)
+        TabPicker.Visible = false
         CurrentTabLabel.Visible = Side
         CloseTabPicker()
         CloseQuickConfig()
@@ -15255,14 +15262,16 @@ function Library:CreateWindow(WindowInfo)
             Tabs.ScrollBarThickness = 2
             Tabs.ScrollBarImageColor3 = GetSchemeValue("MutedFontColor")
             Tabs.ScrollBarImageTransparency = 0.72
-            Tabs.Position = UDim2.fromOffset(WindowPadding, SideTop)
+            Tabs.Position = UDim2.fromOffset(0, SideTop)
             local ShowProfile = ProfileCard.Visible
-            local ProfileSpace = if ShowProfile then ProfileHeight + WindowPadding + 8 else BottomInset
-            Tabs.Size = UDim2.new(0, SearchWidth, 1, -SideTop - ProfileSpace)
+            local ProfileSpace = if ShowProfile then 66 else 12
+            Tabs.Size = UDim2.new(0, SidebarWidth, 1, -SideTop - ProfileSpace)
             TabsListLayout.FillDirection = Enum.FillDirection.Vertical
             TabsListLayout.VerticalAlignment = Enum.VerticalAlignment.Top
-            TabsPadding.PaddingTop = UDim.new(0, 1)
-            TabsPadding.PaddingBottom = UDim.new(0, 1)
+            TabsPadding.PaddingTop = UDim.new(0, 2)
+            TabsPadding.PaddingBottom = UDim.new(0, 4)
+            TabsPadding.PaddingLeft = UDim.new(0, 0)
+            TabsPadding.PaddingRight = UDim.new(0, 8)
         else
             Tabs.AutomaticCanvasSize = Enum.AutomaticSize.X
             Tabs.ScrollingDirection = Enum.ScrollingDirection.X
@@ -15274,13 +15283,15 @@ function Library:CreateWindow(WindowInfo)
             TabsPadding.PaddingBottom = UDim.new(0, 0)
         end
         local Left = if SidebarShown then HeaderRightX else WindowPadding + (if IconRail.Visible then RailWidth + 1 else 0)
-        local NavigationTop = if IconRail.Visible then HeaderRowHeight + 10 else ContentTop
+        local NavigationTop = if Side then (HeaderRowHeight + 6) elseif IconRail.Visible then (HeaderRowHeight + 10) else ContentTop
+        local EffBottom = if Side then 10 else BottomInset
         Container.Position = UDim2.fromOffset(Left, NavigationTop)
-        Container.Size = UDim2.new(1, -Left - WindowPadding, 1, -NavigationTop - BottomInset)
+        Container.Size = UDim2.new(1, -Left - WindowPadding, 1, -NavigationTop - EffBottom)
         if IconRail.Visible then
             FitRailContent()
         end
         if StatusStrip then
+            StatusStrip.Visible = not Side and StatusHeight > 0
             local StatusLeft = if SidebarShown then SidebarWidth + 1 else 0
             StatusStrip.Position = UDim2.new(0, StatusLeft, 1, -FooterHeight)
             StatusStrip.Size = UDim2.new(1, -StatusLeft, 0, StatusHeight)
@@ -15369,7 +15380,9 @@ function Library:CreateWindow(WindowInfo)
             return (tostring(Text or ""):gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;"))
         end
         local Bright = '<font color="#' .. Library.Scheme.FontColor:ToHex() .. '">'
-        CurrentTabLabel.Text = if ParentName and ParentName ~= ""
+        CurrentTabLabel.Text = if WindowInfo.TabLayout == "Side"
+            then Bright .. Escape(Name) .. "</font>"
+            elseif ParentName and ParentName ~= ""
             then Bright .. Escape(ParentName) .. "</font>  ›  " .. Escape(Name)
             else Bright .. Escape(Name) .. "</font>"
         TabPickerLabel.Text = tostring(Name or "")
@@ -16826,7 +16839,7 @@ function Library:CreateWindow(WindowInfo)
                     TextSize = 11,
                     TextWrapped = true,
                     TextXAlignment = Enum.TextXAlignment.Left,
-                    Visible = (Info.Description ~= nil),
+                    Visible = false,
                     Parent = TextsFrame,
                 })
 
@@ -16844,7 +16857,8 @@ function Library:CreateWindow(WindowInfo)
                 local GroupboxLineWrap = New("Frame", {
                     BackgroundTransparency = 1,
                     LayoutOrder = 1,
-                    Size = UDim2.new(1, 0, 0, 1),
+                    Size = UDim2.new(1, 0, 0, 0),
+                    Visible = false,
                     Parent = GroupboxHolder,
                 })
                 New("UIPadding", {
@@ -17236,7 +17250,7 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundTransparency = Pill and 0 or 1,
             }):Play()
             TweenService:Create(TabStroke, Library.TweenInfo, {
-                Transparency = Pill and 0.2 or 1,
+                Transparency = 1,
             }):Play()
             if TabBar then
                 TweenService:Create(TabBar, Library.TweenInfo, {
@@ -17244,11 +17258,14 @@ function Library:CreateWindow(WindowInfo)
                 }):Play()
             end
             TweenService:Create(TabLabel, Library.TweenInfo, {
-                TextTransparency = Selected and 0 or 0.45,
+                TextColor3 = if Selected then GetSchemeValue("FontColor") else GetSchemeValue("MutedFontColor"),
+                TextTransparency = 0,
             }):Play()
             if TabIcon then
+                local IconColor = if Selected then GetSchemeValue("AccentColor") else GetSchemeValue("MutedFontColor")
                 TweenService:Create(TabIcon, Library.TweenInfo, {
-                    ImageTransparency = Selected and 0 or 0.45,
+                    ImageColor3 = IconColor,
+                    ImageTransparency = 0,
                 }):Play()
             end
         end
@@ -17980,7 +17997,7 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundTransparency = Pill and 0 or 1,
             }):Play()
             TweenService:Create(TabStroke, Library.TweenInfo, {
-                Transparency = Pill and 0.2 or 1,
+                Transparency = 1,
             }):Play()
             if TabBar then
                 TweenService:Create(TabBar, Library.TweenInfo, {
@@ -18254,7 +18271,7 @@ function Library:CreateWindow(WindowInfo)
                 BackgroundTransparency = Pill and 0 or 1,
             }):Play()
             TweenService:Create(TabStroke, Library.TweenInfo, {
-                Transparency = Pill and 0.2 or 1,
+                Transparency = 1,
             }):Play()
             if TabBar then
                 TweenService:Create(TabBar, Library.TweenInfo, {
